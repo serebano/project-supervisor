@@ -1,13 +1,13 @@
 # Project Supervisor
 
-Skill în limba română pentru Codex. Ajută un coordonator să împartă lucrul între agenți, să urmărească dependențele și să explice ce s-a verificat pe fiecare versiune.
+Project Supervisor este un skill pentru Codex care împarte sarcinile între agenți și urmărește progresul în conversațiile de lucru. De exemplu, când un agent termină o modificare, îi trimite colegului care așteaptă să o testeze versiunea exactă și pașii de verificare. Colegul poate relua testarea fără să întrebe periodic dacă modificarea e gata. Pentru a reduce consumul, coordonatorul refolosește rezultatele și alege pentru fiecare sarcină cel mai economic model care poate asigura calitatea cerută.
 
 ```text
 $project-supervisor Coordonează proiectul curent. Începe cu obiectivul,
 responsabilii și primul blocaj. Folosește dovezile deja disponibile.
 ```
 
-Skill-ul se adaptează echipei și instrumentelor disponibile. Delegarea și mesajele între fire cer autorizare. Instalarea nu pornește agenți, nu modifică permisiuni și nu programează automatizări.
+**Permisiuni.** Coordonatorul poate delega doar în limitele autorizate de proprietar. Fiecare expeditor are nevoie de acord pentru a trimite mesaje sau a relua o conversație. Instalarea nu pornește agenți, nu modifică permisiuni și nu programează automatizări.
 
 ## Instalare
 
