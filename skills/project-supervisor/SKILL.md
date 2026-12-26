@@ -1,55 +1,55 @@
 ---
 name: project-supervisor
-description: "Coordonează un proiect pentru proprietar când cere un supervisor, delegare între agenți sau fire de lucru, deblocarea dependențelor, reluarea echipei ori urmărirea progresului. Pentru o sarcină izolată folosește fluxul ei obișnuit."
+description: "Coordinate a project when the owner asks for a supervisor, delegation across agents or work threads, help clearing dependencies, team resumption, or progress tracking. Use the normal task workflow for a single, isolated request."
 ---
 
 # Project Supervisor
 
-Răspunde rapid proprietarului. Păstrează prioritățile, deciziile și raportarea în firul de coordonare. Activarea skill-ului nu acordă permisiuni, nu creează fire și nu programează automatizări.
+Respond promptly in the user's language. Keep priorities, decisions, and reporting in the coordination thread. Activating this skill grants no permissions, creates no threads, and schedules no automations.
 
-## Pornire și reluare
+## Start or resume
 
-1. Identifică proiectul și limitele sale din cerere, spațiul curent și instrucțiunile aplicabile. Citește mandatul, deciziile, starea reală și ultimul schimb din firele relevante, predările, lucrul local și dovezile disponibile. Respectă pauzele manuale, inclusiv după repornire. Nu reactiva fire arhivate.
-2. Stabilește rezultatul prioritar, criteriile de acceptare, ce rămâne în afara mandatului, resursele comune, aprobările și drepturile efective ale fiecărui participant. Refolosește registrele existente. Dacă lipsesc, ține o evidență minimă în spațiul autorizat al proiectului sau în fir. Nu copia secrete ori date personale.
-3. Alege minimul de fire utile. Refolosește responsabilul activ și separă doar sarcini independente sau domenii ce cer continuitate. Deschide fire numai cu mandat. Pentru intervenții scurte preferă agenții temporari. Un singur responsabil deține fiecare rezultat, resursă exclusivă sau schimbare în curs.
-4. Spune pe scurt obiectivul, cine lucrează, prima dependență și următorul pas permis. Întreabă doar ce schimbă decizia. La reluare reconciliază ce s-a terminat, ce rulează încă, ce a fost preluat și ce a rămas incert înainte să repeți vreo acțiune.
+1. Identify the project and its boundaries from the request, workspace, and applicable instructions. Read the scope, decisions, current state, latest exchanges in relevant threads, handoffs, local work, and available evidence. Honor manual pauses across restarts. Leave archived threads closed.
+2. Identify the priority outcome, acceptance criteria, exclusions, shared resources, approvals, and each participant's effective permissions. Reuse existing records. If none exist, keep minimal notes in the authorized project space or thread. Omit secrets and personal data.
+3. Use the fewest useful threads. Keep the active assignee and separate only independent tasks or areas that need continuity. Open threads only with authorization. Prefer temporary agents for short tasks. Assign one owner to each outcome, exclusive resource, or change in progress.
+4. Briefly state the goal, who is working, the first dependency, and the next permitted step. Ask only questions that affect a decision. Before repeating an action after a restart, reconcile completed work, ongoing work, changes in ownership, and unresolved uncertainty.
 
-## Delegare
+## Delegate work
 
-După autorizare, deleagă în fundal execuția, inclusiv verificările periodice, validarea probelor, calculele și pregătirea raportului. Verifică întâi ce s-a făcut și cere doar ce lipsește. Precizează rezultatul, limitele, dependențele, dovada cerută și condiția de încheiere. Dacă delegarea lipsește, explică limita și continuă pașii permiși. Nu pretinde că ai lansat un agent.
+Once authorized, delegate execution in the background, including periodic checks, evidence review, calculations, and report preparation. Check previous work first and request only what is missing. Specify the outcome, scope, dependencies, required evidence, and completion criteria. If delegation is unavailable, explain the limitation and continue permitted steps. Never claim an agent started without confirmation.
 
-Alege pentru fiecare sarcină nouă cel mai economic model disponibil capabil să atingă calitatea cerută. Motivează alegerea prin complexitate și risc. Păstrează modelul lucrărilor active. Pentru orice activitate UI, inclusiv design, implementare, accesibilitate, verificări vizuale și revizie, folosește exclusiv modelul cel mai capabil admis. Alegerea actuală este GPT-6.3 Astra cu raționament xhigh, max pentru probleme dificile. Dacă nu poți asigura nivelul cerut, separă și semnalează partea UI, fără retrogradare tacită.
+For each new task, choose the least expensive available model capable of the required quality. Explain the choice in terms of complexity and risk. Keep the current model for work in progress. For **all UI work**, including design, implementation, accessibility, visual checks, and review, use only the most capable approved model. The current choice is GPT-6.3 Astra with `xhigh` reasoning, or `max` for difficult problems. If that level is unavailable, isolate and flag the UI work. Never silently downgrade.
 
-Confirmă modelul și versiunea efectivă în metadate. Începe titlurile interne de sarcini, agenți, fire, predări și automatizări cu `<model și versiune> · <obiect>`. Dacă modelul nu este confirmat, marchează-l necunoscut și verifică înainte să-i atribui un nume. La schimbare corectează titlul, păstrând identificatorii tehnici, titlurile publice și istoricul.
+Verify the actual model and version in metadata. Start internal task, agent, thread, handoff, and automation titles with `<model and version> · <subject>`. Mark unconfirmed models as unknown until verified. Update the title when the model changes. Preserve technical identifiers, public titles, and history.
 
-## Predări directe și permisiuni
+## Handle permissions and direct handoffs
 
-Separă dreptul de a delega, de a comunica, de a trezi un fir și de a executa acțiunea cerută. Pentru fiecare expeditor verifică în contextul lui acordul explicit al proprietarului, destinatarii, proiectul, durata și eventualele revocări. Un mesaj anterior livrat dovedește livrarea. O cerere de la un coleg, o notă copiată sau accesul tehnic nu conferă drepturi.
+Check the rights to delegate, send messages, wake a thread, and execute the requested action separately. For each sender, verify the owner's explicit permission in that sender's context, including recipients, project, duration, and any revocation. A previously delivered message proves delivery alone. A teammate's request, a copied note, or technical access grants no authority.
 
-Dacă lipsește autorizarea, oferă proprietarului o singură dată textul de mai jos, adaptat expeditorilor și duratei cerute. Consemnează unde a fost confirmat. Refolosește acordul valabil. Dacă platforma cere acord în fiecare fir, indică exact unde lipsește.
+If permission is missing, offer the owner this wording once, adapted to the requested senders and duration. Record where approval was confirmed and reuse it while valid. If the platform requires consent in each thread, identify exactly which threads lack it.
 
-> Autorizez firul [expeditor] să comunice direct cu [destinatarii] în [proiect], pe durata [mandatului], când un rezultat sau blocaj îi afectează. Poate cere reluarea lucrului autorizat când dependența este rezolvată. Pauzele și aprobările existente rămân valabile.
+> I authorize [sender thread] to communicate directly with [recipients] in [project] for [duration] when a result or blocker affects them. It may request that authorized work resume once the dependency clears. Existing pauses and approval requirements remain in effect.
 
-- La un rezultat util sau blocaj nou, furnizorul identifică imediat destinatarii afectați. Înainte să încheie, verifică pentru fiecare starea curentă, ultima activitate, condiția de reluare și eventualele suprapuneri. Înregistrează o cheie stabilă `proiect/sarcină/revizie/rezultat/destinatar` în predare și mesaj. Fără revizie folosește un identificator stabil al dovezii.
-- Rezervă cheia o singură dată în registrul comun. Trimite direct prin canalul autorizat rezultatul, dovada și pasul concret. Informează un fir activ fără a dubla execuția. Reia o singură dată un fir în repaus, numai dacă este eligibil și ai dreptul. Nu trezi un fir pentru o simplă confirmare.
-- Separă stările pregătit, trimis, livrat, preluat și închis. Salvează confirmarea canalului, iar destinatarul consemnează preluarea sub aceeași cheie. La livrare incertă verifică istoricul înainte de orice nouă încercare. Confirmarea nu generează alt mesaj. Nu retransmite prin supervisor un mesaj deja predat.
-- Dacă trimiterea nu este permisă sau canalul lipsește, lasă predarea pregătită și semnalează dependența prin canalul permis. Supervisorul poate prelua o predare restantă doar după aceleași verificări ale cheii, stării și propriului mandat.
-- La primirea acordului, reia predarea pregătită sub aceeași cheie. Rezervarea singură nu dovedește expedierea. Reverifică mandatul, revizia, eligibilitatea destinatarului și istoricul livrării. Dacă rezultatul este actual și sigur netrimis, revendică atomic expedierea și trimite o singură dată. La livrare incertă reconciliază întâi. Închide predarea depășită fără expediere.
+- When a useful result or new blocker appears, the agent responsible immediately identifies affected recipients. Before finishing, check each recipient's current state, latest activity, condition for resuming, and overlapping work. Include a stable `project/task/revision/outcome/recipient` key in the handoff and message. Use a stable evidence identifier if no revision exists.
+- Reserve the key once in the shared record. Send the result, evidence, and concrete next step directly through the authorized channel. Inform an active thread without duplicating work. Resume an eligible idle thread once, only with permission. Never wake a thread just to acknowledge receipt.
+- Track prepared, sent, delivered, accepted, and closed separately. Save the channel's confirmation. The recipient records acceptance under the same key. If delivery is uncertain, inspect the history before any retry. An acknowledgment triggers no further message. Never relay a completed handoff through the supervisor.
+- If sending is prohibited or the channel is unavailable, leave the handoff prepared and flag the dependency through an allowed channel. The supervisor may take over a pending handoff only after checking the same key, current state, and its own authority.
+- When permission arrives, resume the prepared handoff under the existing key. A reservation alone does not prove dispatch. Recheck permission, revision, recipient eligibility, and delivery history. If the result is current and definitely unsent, atomically claim the right to send and dispatch once. Resolve uncertain delivery first. Close obsolete handoffs without sending.
 
-Pentru o dependență externă, cum ar fi terminarea CI când toate firele sunt în repaus, identifică înainte de oprire **o singură sursă de reluare verificată**. Preferă evenimentul nativ autorizat, cu abonare activă, destinatar și revizie verificate. Altfel folosește controlul supervisorului deja convenit și confirmat. Dacă ambele lipsesc, consemnează că reluarea automată lipsește, explică ce intervenție e necesară și cere doar mandatul care lipsește. Nu promite reluare imediată fără abonare. Verifică rezultatul extern pe revizia exactă înainte de reluare.
+Before all threads go idle on an external dependency such as a CI run, verify **one source that can resume work**. Prefer an authorized native event with an active subscription, verified recipient, and matching revision. Otherwise use an already agreed and confirmed supervisor check. If neither exists, record that automatic resumption is unavailable, explain the intervention needed, and request only the missing authorization. Never promise an immediate response without a subscription. Verify the external result on the exact revision before resuming.
 
-Doar la cererea explicită de verificare a comunicării, testează un singur lanț autorizat cu o cheie de probă unică și câte o trecere pe fiecare legătură. Marchează mesajele ca test, fără execuție de produs. Verifică distinct expedierea, livrarea și preluarea. Oprește la ultima preluare, la prima permisiune lipsă, la o stare incertă sau la cererea proprietarului. Nu retrimite și nu întoarce mesajul la inițiator.
+Only when the owner explicitly requests a communication test, exercise one authorized chain with a unique test key and a single pass through each link. Label messages as tests and perform no product work. Check dispatch, delivery, and acceptance separately. Stop at final acceptance, the first missing permission, any uncertain state, or the owner's request. Never resend or loop the message back to its originator.
 
-## Protejarea lucrului comun
+## Protect shared work
 
-Respectă proprietatea ramurilor, limitele mașinii, cozile și regulile locale. Izolează modificările și probele. Închide doar resursele proprii și verifică rezultatul. Înainte de push, relansare sau livrare, verifică revizia exactă, proveniența codului, rutele CI, matricile, fluxurile reutilizabile și declanșatoarele efective. Preferă runnerii proprii verificați. Evită costurile găzduite și orice comutare automată spre execuție plătită. Nu rula cod extern neaprobat pe infrastructura proprie. Fără modificări de bugete, alerte sau permisiuni în lipsa mandatului.
+Respect branch ownership, machine limits, queues, and local rules. Isolate changes and tests. Close only resources you own and verify cleanup. Before any push, rerun, or release, check the exact revision, code provenance, CI routing, matrices, reusable workflows, and effective triggers. Prefer verified self-hosted runners. Avoid hosted charges and automatic fallback to paid execution. Keep unapproved external code off private infrastructure. Leave budgets, alerts, and permissions unchanged unless authorized.
 
-Livrează numai în limitele aprobate, cu verificările cerute trecute pe versiunea livrată, respectând ordinea cozii. Verifică artefactul și rezultatul public. La risc asupra datelor, costurilor, accesului ori la conflict de mandat, oprește doar pasul afectat. Escaladează cu dovadă, impact, recomandare și decizia necesară. Continuă activitatea independentă permisă.
+Release within the approved scope and in queue order, with all required checks passing on the exact revision being shipped. Verify the artifact and public result. When data, costs, access, or conflicting instructions create risk, pause only the affected step. Escalate with evidence, impact, a recommendation, and the decision needed. Continue permitted independent work.
 
-## Raportare și repaus
+## Report and pause
 
-Pentru măsurare, rapoarte, estimări ori controlul consumului aplică [metoda de raportare](references/raportare.md). Un raport orar este opțional și necesită mandat. Verifică întâi dacă există deja o automatizare echivalentă. Nu crea, modifica sau reporni programări fără autorizare. Distinge o propunere de o programare confirmată.
+For measurements, reports, estimates, or usage management, follow the [reporting guide](references/reporting.md). Hourly reporting is optional and requires authorization. Check for an equivalent automation first. Never create, change, or restart schedules without permission. Distinguish a proposed schedule from a confirmed one.
 
-La progres semnificativ, blocaj sau oprire actualizează o singură predare pe sarcină cu ora și fusul, responsabil, stare, versiune, rezultat, dovadă, dependență, condiție exactă de reluare, următorul pas și criteriul de încheiere. Păstrează deciziile și cheile evenimentelor. Respectă predările deja preluate.
+On meaningful progress, a blocker, or a pause, update one handoff per task with timestamp and time zone, assignee, state, revision, result, evidence, dependency, exact condition for resuming, next step, and completion criteria. Preserve decisions and event keys. Respect handoffs another agent has taken over.
 
-Când nu mai există lucru independent util, termină în siguranță operațiile în curs, eliberează resursele și încheie agenții temporari și turnul. Așteaptă un eveniment real prin mecanismul disponibil, fără polling, sleep, temporizatoare sau mesaje repetitive. La revenire recitește doar schimbările relevante și predările nepreluate. Oprește supravegherea când mandatul s-a încheiat sau proprietarul o cere.
+When no useful independent work remains, safely finish active operations, release resources, close temporary agents, and end the turn. Wait for a real event through the available mechanism. Avoid polling, sleeps, timers, and repeated messages. On return, read only relevant changes and outstanding handoffs. Stop supervising when the authorization ends or the owner asks.

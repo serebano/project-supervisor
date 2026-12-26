@@ -1,7 +1,7 @@
 interface:
   display_name: "Project Supervisor"
-  short_description: "Coordonează echipa, dependențele și dovezile de progres"
-  default_prompt: "Folosește $project-supervisor pentru a coordona acest proiect. Identifică obiectivul, responsabilii și primul pas permis."
+  short_description: "Coordinate agents, unblock work, and track progress"
+  default_prompt: "Use $project-supervisor to coordinate this project. Identify the goal, who owns each task, and the first permitted step."
 
 policy:
   allow_implicit_invocation: true

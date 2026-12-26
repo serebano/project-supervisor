@@ -1,61 +1,63 @@
 # Project Supervisor
 
-Project Supervisor este un skill pentru Codex care împarte sarcinile între agenți și urmărește progresul în conversațiile de lucru. De exemplu, când un agent termină o modificare, îi trimite colegului care așteaptă să o testeze versiunea exactă și pașii de verificare. Colegul poate relua testarea fără să întrebe periodic dacă modificarea e gata. Pentru a reduce consumul, coordonatorul refolosește rezultatele și alege pentru fiecare sarcină cel mai economic model care poate asigura calitatea cerută.
+Project Supervisor is a Codex skill that coordinates agents across work threads and tracks progress and usage. When a developer finishes a fix, for example, they can send the exact revision and test steps directly to the agent waiting to verify it. The tester can then resume without repeatedly asking whether the fix is ready. To reduce usage, the supervisor reuses evidence and picks the least expensive model that meets each task's quality requirements.
+
+Try this in a new Codex session after installation. The supervisor responds in your language.
 
 ```text
-$project-supervisor Coordonează proiectul curent. Începe cu obiectivul,
-responsabilii și primul blocaj. Folosește dovezile deja disponibile.
+$project-supervisor Coordinate this project. Start with the goal,
+who owns each task, and the first blocker. Reuse the evidence we have.
 ```
 
-**Permisiuni.** Coordonatorul poate delega doar în limitele autorizate de proprietar. Fiecare expeditor are nevoie de acord pentru a trimite mesaje sau a relua o conversație. Instalarea nu pornește agenți, nu modifică permisiuni și nu programează automatizări.
+**You control permissions.** The supervisor can delegate only within the scope you approve. Each sender needs permission to message or resume a thread. Installing the skill starts no agents, changes no permissions, and schedules no automations.
 
-## Instalare
+## Install
 
-Cu Git și Python 3.9 sau mai nou, rulează într-un director în care nu există deja un checkout cu acest nume.
+With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.0.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.1.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
-Pe Windows poți folosi `py -3` în loc de `python3`. Scriptul copiază numai cele trei fișiere ale skill-ului în `~/.agents/skills/project-supervisor`. Se oprește dacă găsește deja instalarea aici sau în directorul de skill-uri din `CODEX_HOME`. Nu descarcă nimic și nu editează instrucțiunile globale.
+On Windows, you can use `py -3` in place of `python3`. The installer copies only the three skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternativ, descarcă [arhiva v1.0.0](https://github.com/serebano/project-supervisor/releases/download/v1.0.0/project-supervisor.zip). Compară SHA-256 cu [suma publicată](https://github.com/serebano/project-supervisor/releases/download/v1.0.0/SHA256SUMS). Extrage arhiva într-un director temporar și mută folderul `project-supervisor` în `~/.agents/skills/` numai dacă destinația este liberă.
+Alternatively, download the [v1.1.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.1.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.1.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
-Într-o sesiune nouă, invocă exemplul de mai sus. Dacă skill-ul nu apare, repornește Codex și verifică [modul de descoperire a skill-urilor](https://developers.openai.com/codex/skills/).
+Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
-## Pornire opțională la proiecte noi
+## Optional startup instructions
 
-Codex poate alege skill-ul după descriere. Pentru a cere explicit coordonarea la pornirea unui proiect, adaugă manual următorul paragraf în fișierul global de instrucțiuni pe care îl folosești deja.
+Codex can select the skill from its description. To request coordination when starting a project, manually add this paragraph to the global instructions you already use.
 
 ```text
-La începutul unui proiect pe care îți cer să îl coordonezi, folosește
-$project-supervisor. Verifică mai întâi mandatul și rolurile existente.
-Cere acordul lipsă înainte de delegare sau comunicare între fire.
+When I ask you to coordinate a project, start with $project-supervisor.
+Check the existing scope and roles first. Obtain any missing approval
+before delegating or communicating across threads.
 ```
 
-Fișierul global este de regulă `~/.codex/AGENTS.md`. Dacă ai definit `CODEX_HOME`, caută acolo. Un `AGENTS.override.md` global cu conținut are prioritate. Păstrează instrucțiunile existente și deschide o sesiune nouă. Pentru a renunța la această preferință, elimină doar paragraful adăugat. Vezi [ierarhia instrucțiunilor Codex](https://developers.openai.com/codex/guides/agents-md/).
+The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look there instead. A nonempty global `AGENTS.override.md` takes precedence. Keep your existing instructions and start a new session. To remove the preference, delete only the paragraph you added. See [how Codex reads instructions](https://developers.openai.com/codex/guides/agents-md/).
 
-## Lucrul cu echipa
+## Work with a team
 
-- Precizează obiectivul prioritar, limitele de lucru și acțiunile permise. Verifică disponibilitatea modelelor indicate în [instrucțiunile skill-ului](skills/project-supervisor/SKILL.md).
-- Când o dependență externă se încheie, reluarea automată necesită un eveniment configurat sau o verificare periodică autorizată. Fără acestea, revino în fir și cere reluarea după verificarea rezultatului.
-- Pentru un raport, cere separat progresul tehnic, probele funcționale și primul blocaj. [Metoda de raportare](skills/project-supervisor/references/raportare.md) explică estimările și rezerva de resurse.
+- State the priority, boundaries, and permitted actions. Check that the models named in the [skill instructions](skills/project-supervisor/SKILL.md) are available.
+- To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to verify the result and resume.
+- For a progress report, ask for implementation progress, functional test results, and the first blocker separately. The [reporting guide](skills/project-supervisor/references/reporting.md) explains estimates and the weekly usage reserve.
 
-## Actualizare
+## Update or roll back
 
-Într-un checkout curat, alege versiunea dorită din [Releases](https://github.com/serebano/project-supervisor/releases). Înlocuiește `v1.0.0` cu tagul ales. Verifică modificările locale înainte de schimbarea versiunii.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.1.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.0.0
+git switch --detach v1.1.0
 python3 install.py --update
 ```
 
-Actualizarea păstrează copia anterioară în `project-supervisor-backups`, lângă directorul `skills`, și afișează calea. Dacă fișierele sunt identice, nu le modifică. Pentru revenire, selectează tagul anterior și repetă actualizarea. Modificările personale se pot recupera din copia de siguranță.
+The installer updates the existing location. If it finds two separate installations, it stops for manual review. It backs up the previous folder in `project-supervisor-backups` beside the `skills` directory and prints the backup path. Upgrading from v1.0.0 replaces the Romanian reporting guide with the English one and preserves the original in the backup. Repeating an update with identical files leaves them untouched.
 
-[Istoricul versiunilor](CHANGELOG.md)
+To roll back, switch to the previous tag and repeat the update. Recover any personal changes from the backup. Run `python3 test_install.py` to test the installer in temporary directories.
 
-Poți verifica instalatorul în directoare temporare cu `python3 test_install.py`.
+[Changelog](CHANGELOG.md)

@@ -5,6 +5,9 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+
+import install
 
 
 class InstallTest(unittest.TestCase):
@@ -43,6 +46,10 @@ class InstallTest(unittest.TestCase):
         self.assertFalse(self.profile.exists())
 
     def test_update_with_ascii_output(self):
+        self.home = self.home / "München"
+        self.home.mkdir()
+        self.skill = self.home / ".agents" / "skills" / "project-supervisor"
+        self.entry = self.skill / "SKILL.md"
         self.run_install()
         edited = self.entry.read_bytes() + b"\nLocal change\n"
         self.entry.write_bytes(edited)
@@ -51,6 +58,57 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.entry.read_bytes(), original.read_bytes())
         backups = self.home / ".agents" / "project-supervisor-backups"
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [edited])
+
+    def seed_previous_version(self, dest):
+        (dest / "references").mkdir(parents=True)
+        (dest / "SKILL.md").write_text("---\nname: project-supervisor\n---\n", encoding="utf-8")
+        (dest / "references/raportare.md").write_bytes(b"Previous guide with local changes")
+
+    def verify_migration(self, dest):
+        self.seed_previous_version(dest)
+        self.run_install("--update")
+        self.assertFalse((dest / "references/raportare.md").exists())
+        self.assertTrue((dest / "references/reporting.md").is_file())
+        backups = dest.parent.parent / "project-supervisor-backups"
+        self.assertEqual([p.read_bytes() for p in backups.rglob("raportare.md")],
+                         [b"Previous guide with local changes"])
+
+    def test_migrate_standard_location(self):
+        self.verify_migration(self.skill)
+        self.assertFalse(self.profile.exists())
+
+    def test_migrate_profile_location(self):
+        self.verify_migration(self.profile / "skills" / self.skill.name)
+        self.assertFalse(self.skill.exists())
+
+    def test_clean_up_mixed_installation(self):
+        self.run_install()
+        legacy = self.skill / "references/raportare.md"
+        legacy.write_bytes(b"Previous guide")
+        self.run_install("--update")
+        self.assertFalse(legacy.exists())
+        backups = self.home / ".agents" / "project-supervisor-backups"
+        self.assertEqual([p.read_bytes() for p in backups.rglob("raportare.md")], [b"Previous guide"])
+
+    def test_restore_previous_version_on_failure(self):
+        self.seed_previous_version(self.skill)
+        previous = self.entry.read_bytes()
+        rename = Path.rename
+
+        def fail_replacement(source, target):
+            if target == self.skill and source.parent.parent == self.skill.parent:
+                raise OSError("Simulated replacement failure")
+            return rename(source, target)
+
+        env = dict(HOME=str(self.home), USERPROFILE=str(self.home), CODEX_HOME=str(self.profile))
+        with mock.patch.dict(os.environ, env), mock.patch.object(Path, "rename", fail_replacement):
+            with self.assertRaisesRegex(OSError, "Simulated replacement failure"):
+                install.install(update=True)
+        self.assertEqual(self.entry.read_bytes(), previous)
+        self.assertEqual((self.skill / "references/raportare.md").read_bytes(),
+                         b"Previous guide with local changes")
+        self.assertFalse((self.skill / "references/reporting.md").exists())
+        self.run_install("--update")
 
     def test_reject_unrelated_destination(self):
         self.skill.mkdir(parents=True)
