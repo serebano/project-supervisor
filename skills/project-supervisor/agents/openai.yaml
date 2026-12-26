@@ -1,0 +1,7 @@
+interface:
+  display_name: "Project Supervisor"
+  short_description: "Coordonează echipa, dependențele și dovezile de progres"
+  default_prompt: "Folosește $project-supervisor pentru a coordona acest proiect. Identifică obiectivul, responsabilii și primul pas permis."
+
+policy:
+  allow_implicit_invocation: true
