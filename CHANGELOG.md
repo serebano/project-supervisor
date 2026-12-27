@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0
+
+- Limit the supervisor to communication, assignment, progress updates from workers, evaluation of returned evidence, and reporting.
+- Delegate all execution, including read-only work, fallback checks, automations, record updates, and releases. Report blockers when delegation is unavailable.
+- Keep execution workers responsible for their assignments without recursive delegation.
+- Test the role boundary, blocked delegation, and installed instructions.
+
 ## 1.2.0
 
 - Require the verified model, version, and reasoning effort in internal titles and new technical names. Read back saved titles and mark missing metadata as unknown.
