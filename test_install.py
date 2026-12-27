@@ -74,6 +74,12 @@ class InstallTest(unittest.TestCase):
         self.assertIn("without executing the check", guide)
         self.assertIn("Delegate every task", prompt)
 
+    def test_readme_delegates_verification_and_resumption(self):
+        readme = (self.source / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Have a worker check metadata", readme)
+        self.assertIn("assign a worker to verify the result", readme)
+        self.assertNotIn("ask the supervisor to verify", readme)
+
     def test_installed_title_policy(self):
         self.run_install()
         skill = self.entry.read_text(encoding="utf-8")
@@ -82,7 +88,7 @@ class InstallTest(unittest.TestCase):
         self.assertIn(prefix, skill)
         self.assertIn(prefix, guide)
         self.assertIn("gpt_6_3_astra_xhigh_login_review", skill)
-        self.assertIn("Read back the saved title or name", skill)
+        self.assertIn("The worker must read back the saved title or name", skill)
         self.assertIn("use `unknown`", skill)
         self.assertIn("Preserve existing technical identifiers, public titles, and history", skill)
         self.assertIn("combination of model and reasoning effort", skill)

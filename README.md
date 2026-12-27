@@ -44,10 +44,10 @@ The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look t
 ## Work with a team
 
 - Start each internal thread, agent, task, handoff, and automation title with `<model and version> <effort> · <subject>`, for example `GPT-6.3 Astra xhigh · Review the login form`. New technical names with restricted characters use a compatible prefix such as `gpt_6_3_astra_xhigh_login_review`. Preserve existing identifiers, public titles, and history.
-- Check the worker's metadata before assigning a title. Use `unknown` for each missing field, read back the saved title, and verify it again when the model or effort changes. Report unavailable readback as unverified.
+- Have a worker check metadata before assigning a title, use `unknown` for each missing field, read back the saved title, and verify it again when the model or effort changes. Report unavailable readback as unverified.
 - Keep the current assignee, model, and effort for ongoing work. All UI tasks require GPT-6.3 Astra with `xhigh` reasoning or `max` for difficult problems. Flag unavailable configurations.
 - State the priority, boundaries, and permitted actions. Ask a worker to verify model availability and the relevant project state.
-- To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to verify the result and resume.
+- To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to assign a worker to verify the result and coordinate resumption.
 - For a progress report, ask for implementation progress, functional test results, and the first blocker separately. The [reporting guide](skills/project-supervisor/references/reporting.md) explains estimates and the weekly usage reserve.
 
 ## Update or roll back

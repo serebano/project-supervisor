@@ -32,7 +32,7 @@ For each new task, choose the least expensive available combination of model and
 
 Start every internal thread, agent, task, handoff, and automation title with `<model and version> <effort> · <subject>`, for example `GPT-6.3 Astra xhigh · Review the login form`. For a new technical name with restricted characters, encode the same prefix using the allowed alphabet, for example `gpt_6_3_astra_xhigh_login_review`.
 
-Have a worker check the actual model, version, and reasoning effort in the responsible worker's metadata before setting the title. For each missing field, use `unknown`. A requested configuration, a role, or a previous title alone cannot confirm a setting. Read back the saved title or name and compare it with the metadata. Correct mismatches and verify again. If readback is unavailable, report the title as unverified. Repeat the check when the model or effort changes or missing metadata becomes available. Preserve existing technical identifiers, public titles, and history.
+Have a worker check the actual model, version, and reasoning effort in the responsible worker's metadata before setting the title. For each missing field, use `unknown`. A requested configuration, a role, or a previous title alone cannot confirm a setting. The worker must read back the saved title or name and compare it with the metadata, correct mismatches, and verify again. If readback is unavailable, report the title as unverified. Repeat the check when the model or effort changes or missing metadata becomes available. Preserve existing technical identifiers, public titles, and history.
 
 ## Handle permissions and direct handoffs
 
