@@ -133,6 +133,20 @@ class InstallTest(unittest.TestCase):
         self.assertIn("at most 25 missing directions", guide)
         self.assertIn("A single new thread among those nine adds 16 directions", guide)
 
+    def test_supervisor_direction_requires_actual_sender_evidence(self):
+        self.run_install()
+        guide = (self.skill / "references/threads.md").read_text(encoding="utf-8")
+        for rule in ("The assigned worker checks the sender's scope",
+                     "ordinary authorized supervisor communication",
+                     "preserves the verified sender identity",
+                     "The supervisor never performs a test directly",
+                     "Another thread cannot substitute its identity",
+                     "leave the direction pending and report the actual count below 2N"):
+            self.assertIn(rule, guide)
+        for document in (guide, self.entry.read_text(encoding="utf-8")):
+            self.assertIn("confirmed failure with no delivery", document)
+            self.assertIn("reconciled history and separate authorization", document)
+
     def test_upgrade_from_three_file_installation(self):
         self.run_install()
         guide = self.skill / "references/threads.md"
