@@ -1,6 +1,6 @@
 # Project Supervisor
 
-Project Supervisor is a Codex skill that coordinates agents across work threads and tracks progress and usage. When a developer finishes a fix, for example, they can send the exact revision and test steps directly to the agent waiting to verify it. The tester can then resume without repeatedly asking whether the fix is ready. To reduce usage, the supervisor reuses evidence and picks the least expensive model that meets each task's quality requirements.
+Project Supervisor is a Codex skill that coordinates agents across work threads and tracks progress and usage. When a developer finishes a fix, for example, they can send the exact revision and test steps directly to the agent waiting to verify it. The tester can then resume without repeatedly asking whether the fix is ready. To reduce usage, the supervisor reuses evidence and picks the least expensive combination of model and reasoning effort that meets each task's quality requirements.
 
 Try this in a new Codex session after installation. The supervisor responds in your language.
 
@@ -16,14 +16,14 @@ who owns each task, and the first blocker. Reuse the evidence we have.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.1.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.2.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
 On Windows, you can use `py -3` in place of `python3`. The installer copies only the three skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.1.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.1.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.1.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.2.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.2.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.2.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
@@ -41,18 +41,21 @@ The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look t
 
 ## Work with a team
 
+- Start each internal thread, agent, task, handoff, and automation title with `<model and version> <effort> · <subject>`, for example `GPT-6.3 Astra xhigh · Review the login form`. New technical names with restricted characters use a compatible prefix such as `gpt_6_3_astra_xhigh_login_review`. Preserve existing identifiers, public titles, and history.
+- Check the worker's metadata before assigning a title. Use `unknown` for each missing field, read back the saved title, and verify it again when the model or effort changes. Report unavailable readback as unverified.
+- Keep the current assignee, model, and effort for ongoing work. All UI tasks require GPT-6.3 Astra with `xhigh` reasoning or `max` for difficult problems. Flag unavailable configurations.
 - State the priority, boundaries, and permitted actions. Check that the models named in the [skill instructions](skills/project-supervisor/SKILL.md) are available.
 - To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to verify the result and resume.
 - For a progress report, ask for implementation progress, functional test results, and the first blocker separately. The [reporting guide](skills/project-supervisor/references/reporting.md) explains estimates and the weekly usage reserve.
 
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.1.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.2.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.1.0
+git switch --detach v1.2.0
 python3 install.py --update
 ```
 

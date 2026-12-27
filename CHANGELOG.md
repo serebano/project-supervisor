@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Require the verified model, version, and reasoning effort in internal titles and new technical names. Read back saved titles and mark missing metadata as unknown.
+- Choose the least expensive suitable model and effort for each new task. Keep existing assignees and preserve the UI quality requirements.
+- Test the title policy and upgrades from the previous English installation, including backup of local edits.
+
 ## 1.1.0
 
 - Translate the skill, reporting guide, interface prompts, installer, and documentation into English. The supervisor responds in the user's language.

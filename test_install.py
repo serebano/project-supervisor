@@ -45,6 +45,38 @@ class InstallTest(unittest.TestCase):
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [edited])
         self.assertFalse(self.profile.exists())
 
+    def test_installed_title_policy(self):
+        self.run_install()
+        skill = self.entry.read_text(encoding="utf-8")
+        guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
+        prefix = "<model and version> <effort> · <subject>"
+        self.assertIn(prefix, skill)
+        self.assertIn(prefix, guide)
+        self.assertIn("gpt_6_3_astra_xhigh_login_review", skill)
+        self.assertIn("Read back the saved title or name", skill)
+        self.assertIn("use `unknown`", skill)
+        self.assertIn("Preserve existing technical identifiers, public titles, and history", skill)
+        self.assertIn("combination of model and reasoning effort", skill)
+        self.assertIn("Keep the current assignee", skill)
+        self.assertIn("GPT-6.3 Astra with `xhigh` reasoning, or `max`", skill)
+
+    def test_upgrade_english_profile_preserves_local_edits(self):
+        self.run_install()
+        previous = self.profile / "skills" / self.skill.name
+        previous.parent.mkdir(parents=True)
+        self.skill.rename(previous)
+        entry = previous / "SKILL.md"
+        old = entry.read_bytes().replace(b"<model and version> <effort>", b"<model and version>")
+        entry.write_bytes(old)
+        notes = previous / "references/local-notes.md"
+        notes.write_bytes(b"Personal instructions")
+        self.run_install("--update")
+        self.assertEqual(entry.read_bytes(), (install.SOURCE / "SKILL.md").read_bytes())
+        backups = self.profile / "project-supervisor-backups"
+        self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [old])
+        self.assertEqual([p.read_bytes() for p in backups.rglob(notes.name)], [b"Personal instructions"])
+        self.assertFalse(self.skill.exists())
+
     def test_update_with_ascii_output(self):
         self.home = self.home / "München"
         self.home.mkdir()
