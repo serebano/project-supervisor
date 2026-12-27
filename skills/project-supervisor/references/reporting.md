@@ -2,6 +2,8 @@
 
 ## Establish a baseline
 
+Use the skill's `<model and version> <effort> · <subject>` format for internal report and handoff titles. Use the assignee's verified metadata for a task handoff and the reporting agent's metadata for a report. Mark missing fields `unknown` and check the saved title.
+
 Choose distinct, verifiable criteria that match the goal. Fix the denominators, weights, order, and definition of each test at the outset. Use the owner's rubric. If none exists, use equal weights and disclose that choice. Track optional items separately and count shared contributions once. Track the public release and each identifiable candidate separately.
 
 | Technical score per criterion | Minimum evidence |

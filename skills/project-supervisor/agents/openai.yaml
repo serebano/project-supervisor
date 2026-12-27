@@ -1,7 +1,7 @@
 interface:
   display_name: "Project Supervisor"
   short_description: "Coordinate agents, unblock work, and track progress"
-  default_prompt: "Use $project-supervisor to coordinate this project. Identify the goal, who owns each task, and the first permitted step."
+  default_prompt: "Use $project-supervisor to coordinate this project. Identify the goal, who owns each task, and the first permitted step. Verify the model, version, and effort in each internal title."
 
 policy:
   allow_implicit_invocation: true
