@@ -45,6 +45,41 @@ class InstallTest(unittest.TestCase):
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [edited])
         self.assertFalse(self.profile.exists())
 
+    def test_supervisor_never_executes_tasks(self):
+        self.run_install()
+        skill = self.entry.read_text(encoding="utf-8")
+        self.assertIn("The supervisor never executes tasks directly.", skill)
+        self.assertIn("follows progress through worker messages", skill)
+        self.assertIn("evaluates evidence received", skill)
+        self.assertIn("trivial, urgent, or read-only work", skill)
+        self.assertIn("a request for direct execution", skill)
+        self.assertIn("If delegation is unavailable, report the blocker", skill)
+        self.assertIn("Never take over the task.", skill)
+        self.assertIn("without recursive delegation", skill)
+        self.assertNotIn("continue permitted steps", skill)
+        self.assertNotIn("supervisor may take over", skill)
+
+    def test_delegation_covers_inspections_and_fallbacks(self):
+        self.run_install()
+        skill = self.entry.read_text(encoding="utf-8")
+        guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
+        prompt = (self.skill / "agents/openai.yaml").read_text(encoding="utf-8")
+        for operation in ("reading and inspection", "research", "terminal commands",
+                          "record updates", "checks", "tests", "publishing",
+                          "administrative operations", "automation, heartbeat, and fallback check"):
+            self.assertIn(operation, skill)
+        self.assertIn("Assign a worker to inspect current ownership, idle status", skill)
+        self.assertIn("Delegate releases", skill)
+        self.assertIn("These instructions are for the assigned reporting worker", guide)
+        self.assertIn("without executing the check", guide)
+        self.assertIn("Delegate every task", prompt)
+
+    def test_readme_delegates_verification_and_resumption(self):
+        readme = (self.source / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Have a worker check metadata", readme)
+        self.assertIn("assign a worker to verify the result", readme)
+        self.assertNotIn("ask the supervisor to verify", readme)
+
     def test_installed_title_policy(self):
         self.run_install()
         skill = self.entry.read_text(encoding="utf-8")
@@ -53,7 +88,7 @@ class InstallTest(unittest.TestCase):
         self.assertIn(prefix, skill)
         self.assertIn(prefix, guide)
         self.assertIn("gpt_6_3_astra_xhigh_login_review", skill)
-        self.assertIn("Read back the saved title or name", skill)
+        self.assertIn("The worker must read back the saved title or name", skill)
         self.assertIn("use `unknown`", skill)
         self.assertIn("Preserve existing technical identifiers, public titles, and history", skill)
         self.assertIn("combination of model and reasoning effort", skill)

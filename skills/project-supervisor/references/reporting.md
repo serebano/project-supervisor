@@ -1,5 +1,7 @@
 # Progress, usage, and reporting
 
+These instructions are for the assigned reporting worker. The supervisor delegates all reading, measurement, verification, calculations, and record updates, including scheduled and fallback checks. The worker returns the evidence and proposed report. The supervisor evaluates the returned evidence and communicates the result. If no worker is available, the supervisor reports the blocker without executing the check.
+
 ## Establish a baseline
 
 Use the skill's `<model and version> <effort> · <subject>` format for internal report and handoff titles. Use the assignee's verified metadata for a task handoff and the reporting agent's metadata for a report. Mark missing fields `unknown` and check the saved title.
