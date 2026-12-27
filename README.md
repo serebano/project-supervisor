@@ -18,14 +18,14 @@ the existing evidence and report ownership, progress, and the first blocker.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.4.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
-On Windows, you can use `py -3` in place of `python3`. The installer copies only the three skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
+On Windows, you can use `py -3` in place of `python3`. The installer copies only the four skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.3.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.3.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.3.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.4.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.4.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.4.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
@@ -50,14 +50,22 @@ The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look t
 - To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to assign a worker to verify the result and coordinate resumption.
 - For a progress report, ask for implementation progress, functional test results, and the first blocker separately. The [reporting guide](skills/project-supervisor/references/reporting.md) explains estimates and the weekly usage reserve.
 
+## When a thread joins the project
+
+On creation or discovery, the supervisor immediately assigns a worker to verify the new thread's connections before dependent work. The worker checks the current project roster, titles and IDs, including the supervisor and idle peers. Archives and other projects stay out of scope.
+
+The worker verifies explicit permission in each sending thread for its intended recipients. Existing evidence can cover both directions with a peer. For N peers, check 2N directions. A successful send, a matching receipt and a reaction are separate observations. The supervisor tells you immediately where to give missing permission, provides text to paste and lists the unresolved directions. After consent, the worker resumes only the gaps.
+
+For example, with eight peers the new thread needs 16 directional checks. If all 16 have matching evidence, no test messages are needed. If you explicitly authorize a test, each permitted sender may send one minimal message per missing direction, with no reply or loop. A delay, a technical failure and a refusal are distinct outcomes. See the [new-thread guide](skills/project-supervisor/references/threads.md) for the ledger and consent wording.
+
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.3.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.4.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.3.0
+git switch --detach v1.4.0
 python3 install.py --update
 ```
 

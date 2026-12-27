@@ -1,7 +1,7 @@
 interface:
   display_name: "Project Supervisor"
   short_description: "Coordinate agents, unblock work, and track progress"
-  default_prompt: "Use $project-supervisor to coordinate this project. Delegate every task, including inspection and verification. Ask a worker to verify ownership and internal titles. Report any blocker without taking over."
+  default_prompt: "Use $project-supervisor to coordinate this project. Delegate every task, including inspection and verification. For each new project thread, immediately assign a worker to check the roster, sender permissions and both directions with every peer before dependent work. Report any blocker without taking over."
 
 policy:
   allow_implicit_invocation: true

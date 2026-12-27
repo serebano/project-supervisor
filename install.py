@@ -7,7 +7,7 @@ import sys
 import tempfile
 
 NAME = "project-supervisor"
-FILES = ("SKILL.md", "agents/openai.yaml", "references/reporting.md")
+FILES = ("SKILL.md", "agents/openai.yaml", "references/reporting.md", "references/threads.md")
 LEGACY_GUIDE = "references/raportare.md"
 SOURCE = Path(__file__).resolve().parent / "skills" / NAME
 
@@ -35,7 +35,7 @@ def install(update):
         if not entry.is_file() or entry.is_symlink() or "name: project-supervisor" not in entry.read_text(encoding="utf-8").splitlines():
             raise SystemExit("This directory does not contain the expected skill.")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # Serialize concurrent installers. Publish only after all three files are staged.
+    # Serialize concurrent installers. Publish only after all files are staged.
     lock = dest.parent / ("." + NAME + ".install-lock")
     lock.mkdir()
     try:
