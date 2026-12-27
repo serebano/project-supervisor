@@ -4,6 +4,8 @@ These instructions are for the assigned reporting worker. The supervisor delegat
 
 ## Establish a baseline
 
+For a new thread, use the [connection guide](threads.md). Keep sender authorization, dispatch, receipt and reaction separate. Report verified directions out of 2N and list outstanding pairs. Keep this check separate from project implementation progress.
+
 Use the skill's `<model and version> <effort> · <subject>` format for internal report and handoff titles. Use the assignee's verified metadata for a task handoff and the reporting agent's metadata for a report. Mark missing fields `unknown` and check the saved title.
 
 Choose distinct, verifiable criteria that match the goal. Fix the denominators, weights, order, and definition of each test at the outset. Use the owner's rubric. If none exists, use equal weights and disclose that choice. Track optional items separately and count shared contributions once. Track the public release and each identifiable candidate separately.

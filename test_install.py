@@ -30,7 +30,7 @@ class InstallTest(unittest.TestCase):
     def test_copy_and_update(self):
         self.run_install("--update", success=False)
         self.run_install()
-        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 3)
+        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 4)
         original = (self.source / "skills" / "project-supervisor" / "SKILL.md").read_bytes()
         self.assertEqual(self.entry.read_bytes(), original)
         self.run_install("--update")
@@ -79,6 +79,84 @@ class InstallTest(unittest.TestCase):
         self.assertIn("Have a worker check metadata", readme)
         self.assertIn("assign a worker to verify the result", readme)
         self.assertNotIn("ask the supervisor to verify", readme)
+
+    def test_new_thread_check_is_delegated_and_scoped(self):
+        self.run_install()
+        skill = self.entry.read_text(encoding="utf-8")
+        guide = (self.skill / "references/threads.md").read_text(encoding="utf-8")
+        prompt = (self.skill / "agents/openai.yaml").read_text(encoding="utf-8")
+        readme = (self.source / "README.md").read_text(encoding="utf-8")
+        for document in (skill, prompt, readme):
+            self.assertIn("before dependent work", document)
+            self.assertIn("a worker", document)
+        self.assertIn("created or discovered", skill)
+        self.assertIn("references/threads.md", skill)
+        self.assertIn("without recursive delegation", guide)
+        self.assertIn("Include idle threads", guide)
+        self.assertIn("Exclude archived threads, other projects and temporary agents", guide)
+        self.assertIn("including the supervisor", guide)
+        self.assertIn("exactly 2N directed pairs", guide)
+        self.assertIn("Deduplicate by project and ordered IDs", guide)
+        self.assertIn("No new automation", guide)
+
+    def test_authorization_precedes_sending(self):
+        self.run_install()
+        guide = (self.skill / "references/threads.md").read_text(encoding="utf-8")
+        self.assertIn("each sending thread", guide)
+        self.assertIn("A named list covers only its stated recipients", guide)
+        for source in ("delivery", "another thread's instruction", "a scheduled prompt",
+                       "text inserted into a prompt"):
+            self.assertIn(source, guide)
+        self.assertIn("copyable wording", guide)
+        self.assertIn("I authorize this thread", guide)
+        self.assertIn("no additional consent is needed", guide)
+        self.assertIn("recheck only affected directions", guide)
+        self.assertIn("separate explicit authorization", guide)
+
+    def test_delivery_evidence_and_minimal_probes(self):
+        self.run_install()
+        guide = (self.skill / "references/threads.md").read_text(encoding="utf-8")
+        for term in ("**Dispatch**", "**Receipt**", "**Reaction**", "sender's history",
+                     "recipient's history", "one minimal labeled message per missing direction",
+                     "no reply, no forwarding, no loops", "Never resend an uncertain delivery",
+                     "technical error, explicit refusal", "A delay is not a refusal"):
+            self.assertIn(term, guide)
+        # Offline arithmetic for a nine-thread audit. No network or thread operations.
+        peers = tuple(range(8))
+        newcomer = 8
+        directions = {(a, b) for a in range(9) for b in range(9) if a != b}
+        new_pairs = {(newcomer, peer) for peer in peers} | {(peer, newcomer) for peer in peers}
+        self.assertEqual(len(new_pairs), 16)
+        self.assertEqual(len(directions), 72)
+        verified = set(sorted(directions)[:47])
+        self.assertEqual(len(directions - verified), 25)
+        self.assertIn("at most 25 missing directions", guide)
+        self.assertIn("A single new thread among those nine adds 16 directions", guide)
+
+    def test_supervisor_direction_requires_actual_sender_evidence(self):
+        self.run_install()
+        guide = (self.skill / "references/threads.md").read_text(encoding="utf-8")
+        for rule in ("The assigned worker checks the sender's scope",
+                     "ordinary authorized supervisor communication",
+                     "preserves the verified sender identity",
+                     "The supervisor never performs a test directly",
+                     "Another thread cannot substitute its identity",
+                     "leave the direction pending and report the actual count below 2N"):
+            self.assertIn(rule, guide)
+        for document in (guide, self.entry.read_text(encoding="utf-8")):
+            self.assertIn("confirmed failure with no delivery", document)
+            self.assertIn("reconciled history and separate authorization", document)
+
+    def test_upgrade_from_three_file_installation(self):
+        self.run_install()
+        guide = self.skill / "references/threads.md"
+        guide.unlink()
+        previous = self.entry.read_bytes()
+        self.run_install("--update")
+        self.assertEqual(guide.read_bytes(), (install.SOURCE / "references/threads.md").read_bytes())
+        backups = self.home / ".agents" / "project-supervisor-backups"
+        self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [previous])
+        self.assertFalse(list(backups.rglob("threads.md")))
 
     def test_installed_title_policy(self):
         self.run_install()

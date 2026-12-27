@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Delegate a connection check for each newly created or discovered project thread before dependent work. Verify both directions with each current peer, including the supervisor.
+- Check explicit consent in each sender's context. Report missing grants with copyable wording and resume only unresolved directions.
+- Track dispatch, receipt and reaction separately. Limit authorized probes to missing directions and distinguish delays, failures and refusals.
+- Install the new-thread guide and test permission boundaries, duplicate prevention, scope and upgrade compatibility offline.
+
 ## 1.3.0
 
 - Limit the supervisor to communication, assignment, progress updates from workers, evaluation of returned evidence, and reporting.

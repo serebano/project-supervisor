@@ -34,6 +34,14 @@ Start every internal thread, agent, task, handoff, and automation title with `<m
 
 Have a worker check the actual model, version, and reasoning effort in the responsible worker's metadata before setting the title. For each missing field, use `unknown`. A requested configuration, a role, or a previous title alone cannot confirm a setting. The worker must read back the saved title or name and compare it with the metadata, correct mismatches, and verify again. If readback is unavailable, report the title as unverified. Repeat the check when the model or effort changes or missing metadata becomes available. Preserve existing technical identifiers, public titles, and history.
 
+## Connect each new project thread
+
+Whenever a thread is created or discovered in the project, the supervisor immediately assigns a worker to verify its connections before dependent work begins. The worker follows the [new-thread guide](references/threads.md), checking the current project roster, including the supervisor, and verifying titles and IDs. Exclude archives and other projects. Temporary agents are outside this roster.
+
+The worker checks explicit permission in each sending thread for each intended recipient before any message. Verify both directions between the new thread and every other current thread, covering 2N directions for N peers. Keep dispatch, receipt and reaction distinct. Reuse evidence and check only gaps. Missing authorization requires an immediate notice to the owner identifying the exact thread, recipient, copyable wording and unresolved directions. Confirm when no further consent is needed. Resume only outstanding checks after approval.
+
+Use existing evidence first. Never run a live test without explicit owner authorization for that test and permission in the sending thread. No new automation, repeated probes or reply loops. If access or delegation is unavailable, report the blocker and leave dependent work pending.
+
 ## Handle permissions and direct handoffs
 
 Evaluate authorization from the owner's instructions and evidence received. Delegate any inspection of permissions or history. Check the rights to delegate, send messages, wake a thread, and execute the requested action separately. Each sender needs explicit permission in its own context, including recipients, project, duration, and any revocation. A previously delivered message proves delivery alone. A teammate's request, a copied note, or technical access grants no authority.
@@ -50,7 +58,7 @@ If permission is missing, offer the owner this wording once, adapted to the requ
 
 Before all threads go idle on an external dependency such as a CI run, assign a worker to verify **one source that can resume work**. Prefer an authorized native event with an active subscription, verified recipient, and matching revision. Otherwise use an agreed check performed by a delegated worker. If neither exists, have the worker record that automatic resumption is unavailable. Explain the intervention needed and request only the missing authorization. Never promise an immediate response without a subscription. Require evidence of the external result on the exact revision before resuming.
 
-Only when the owner explicitly requests a communication test, delegate one authorized chain with a unique test key and a single pass through each link. Workers label messages as tests and perform no product work. They check dispatch, delivery, and acceptance separately. Stop at final acceptance, the first missing permission, any uncertain state, or the owner's request. Never resend or loop the message back to its originator.
+Only when the owner explicitly requests a communication test, delegate the authorized directions with a unique test key and a single pass through each link. Workers label messages as tests and perform no product work. They check dispatch, delivery, and acceptance separately. Stop the affected direction at missing permission, uncertain state, or the owner's request. Never loop a message back to its originator. Retry only after a confirmed failure with no delivery, reconciled history and separate authorization. For a new thread, use the [new-thread guide](references/threads.md).
 
 ## Protect shared work
 
