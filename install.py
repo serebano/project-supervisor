@@ -7,7 +7,8 @@ import sys
 import tempfile
 
 NAME = "project-supervisor"
-FILES = ("SKILL.md", "agents/openai.yaml", "references/reporting.md", "references/threads.md")
+FILES = ("SKILL.md", "agents/openai.yaml", "references/bootstrap.md",
+         "references/reporting.md", "references/threads.md")
 LEGACY_GUIDE = "references/raportare.md"
 SOURCE = Path(__file__).resolve().parent / "skills" / NAME
 

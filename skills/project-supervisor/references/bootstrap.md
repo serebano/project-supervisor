@@ -1,0 +1,25 @@
+# Session startup and workflow synchronization
+
+Use this optional startup text in the effective global instructions. Preserve unrelated instructions. The installer copies this guide with the skill and leaves the user's instructions untouched.
+
+```text
+At the first message of each new project, only the main thread applies $project-supervisor.
+Preserve the existing mandate in active projects. Assigned workers execute their tasks
+directly without recursive delegation. Use the normal workflow for isolated requests
+outside supervision. The supervisor delegates all execution, including inspection,
+verification and administration. If delegation is unavailable, report the blocker.
+For each new project thread, immediately delegate the connection check before dependent
+work. Check each sender's permission and both directions with every current peer.
+Startup grants no permissions and creates no automations. Only when authorized, use
+the independent hourly reporting and archival rules in the installed reporting guide.
+For every workflow change, delegate synchronization with the canonical GitHub source
+and verification of session startup against the published revision.
+```
+
+## Verify every workflow change
+
+1. The assigned worker identifies the canonical GitHub repository, its default branch, the installed skill and effective instructions. For this skill the source is [Project Supervisor](https://github.com/serebano/project-supervisor). Check the configured profile, a nonempty global override, local instructions and duplicate installations. Use the current mandate. If authority or the source is unclear, report the blocker.
+2. Update the versioned skill, startup text, references, installer manifest, documentation and tests where affected. Use generic examples. Exclude personal data, secrets, machine-specific identifiers, local paths, real conversations and runtime records. Keep operational evidence in the authorized project space.
+3. Test in a disposable profile. Follow the repository's review and release process. Verify the exact reviewed commit, required checks, queue ownership and published revision. If publication is unavailable, state what remains unsynchronized.
+4. With permission, update the active installation with a backup. Compare every installed file with the published source. Check the effective startup instructions against the text above, including overrides. Preserve unrelated content and obtain authority before editing a profile. Never enable an automation during installation or verification.
+5. Verify a fresh main-thread context in an isolated project with a neutral startup question. Check that the skill applies once and that workers execute directly, isolated questions retain their normal workflow, and no schedule or permission is created. Use fixtures for delegated execution, connection checks and reporting. Record the revision, evidence, effective instruction source and gaps. Distinguish a static comparison from an observed fresh session. If a check is unavailable, report it as unverified.
