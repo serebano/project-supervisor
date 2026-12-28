@@ -17,6 +17,7 @@ class Observation:
     verified: bool = False
     rounded_progress: bool = False
     rounded_usage: bool = False
+    window_start: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,15 @@ def measure(previous: Observation, current: Observation) -> Result:
 
     usage = None
     reset = _utc(previous.reset)
-    if (reset is not None and reset == _utc(current.reset)
+    window_start = None
+    for sample in (previous, current):
+        if sample.window_start is None:
+            continue
+        boundary = _utc(sample.window_start)
+        if boundary is None or boundary > start or (window_start is not None and boundary != window_start):
+            return Result(progress)
+        window_start = boundary
+    if (reset is not None and reset == _utc(current.reset) and end < reset
             and all(v is not None and 0 <= v <= 100 for v in (previous.used, current.used))):
         usage = Fraction(current.used) - Fraction(previous.used)
         if usage < 0 or (usage == 0 and (previous.rounded_usage or current.rounded_usage)):

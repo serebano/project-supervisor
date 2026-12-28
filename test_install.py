@@ -85,8 +85,9 @@ class ProgressTest(unittest.TestCase):
         earlier = datetime(2026, 10, 25, 3, 50, tzinfo=zone, fold=0)
         later = datetime(2026, 10, 25, 3, 10, tzinfo=zone, fold=1)
         self.assertEqual(later.timestamp() - earlier.timestamp(), 1200)
-        start = replace(self.start, time=earlier)
-        end = replace(self.end, time=later)
+        reset = later + timedelta(days=1)
+        start = replace(self.start, time=earlier, reset=reset)
+        end = replace(self.end, time=later, reset=reset)
         self.assertEqual(measure(start, end).efficiency, Fraction(1, 2))
         self.assertEqual(measure(end, start), Result())
         self.assertEqual(measure(start, replace(end, time=earlier.astimezone(timezone.utc))), Result())
@@ -94,10 +95,33 @@ class ProgressTest(unittest.TestCase):
     def test_reset_comparison_uses_utc_instant(self):
         zone = ZoneInfo("Europe/Bucharest")
         reset = datetime(2026, 10, 25, 3, 10, tzinfo=zone, fold=0)
-        start = replace(self.start, reset=reset)
-        end = replace(self.end, reset=reset.astimezone(timezone.utc))
+        start = replace(self.start, reset=reset, time=reset - timedelta(hours=2))
+        end = replace(self.end, reset=reset.astimezone(timezone.utc), time=reset - timedelta(hours=1))
         self.assertEqual(measure(start, end).efficiency, Fraction(1, 2))
         self.assertIsNone(measure(start, replace(end, reset=reset.replace(fold=1))).efficiency)
+
+    def test_reset_is_an_exclusive_boundary(self):
+        start = replace(self.start, time=self.start.time + timedelta(hours=8))
+        reset = start.time + timedelta(minutes=45)
+        start = replace(start, reset=reset)
+        for minutes in (45, 60):
+            end = replace(self.end, time=start.time + timedelta(minutes=minutes), reset=reset)
+            result = measure(start, end)
+            self.assertIsNone(result.usage_delta)
+            self.assertIsNone(result.efficiency)
+            self.assertIsNone(result.final_quota)
+        before_reset = replace(self.end, time=reset - timedelta(seconds=1), reset=reset)
+        self.assertEqual(measure(start, before_reset).efficiency, Fraction(1, 2))
+
+    def test_window_start_is_inclusive_when_known(self):
+        valid = replace(self.end, window_start=self.start.time)
+        self.assertEqual(measure(self.start, valid).efficiency, Fraction(1, 2))
+        invalid = replace(valid, window_start=self.start.time + timedelta(seconds=1))
+        self.assertIsNone(measure(self.start, invalid).efficiency)
+        different = replace(self.start, window_start=self.start.time - timedelta(days=1))
+        self.assertIsNone(measure(different, valid).efficiency)
+        naive = replace(valid, window_start=self.start.time.replace(tzinfo=None))
+        self.assertIsNone(measure(self.start, naive).efficiency)
 
 
 class InstallTest(unittest.TestCase):
