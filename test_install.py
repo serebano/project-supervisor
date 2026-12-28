@@ -3,6 +3,7 @@ import os
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
+from zoneinfo import ZoneInfo
 from pathlib import Path
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from progress import Observation, Result, measure
 class ProgressTest(unittest.TestCase):
     def setUp(self):
         self.start = Observation(datetime(2026, 1, 1, tzinfo=timezone.utc),
-                                 "project", "global-v1", "cycle", Fraction(70),
+                                 "project", "global-v1", datetime(2026, 1, 8, tzinfo=timezone.utc), Fraction(70),
                                  Fraction(5), verified=True)
         self.end = replace(self.start, time=self.start.time + timedelta(minutes=15),
                            progress=Fraction(72), used=Fraction(9))
@@ -54,8 +55,9 @@ class ProgressTest(unittest.TestCase):
             replace(self.end, project="another"),
             replace(self.end, rubric="module"),
             replace(self.end, rubric="global-v2"),
-            replace(self.end, reset="next"),
-            replace(self.end, reset=""),
+            replace(self.end, reset=self.start.reset + timedelta(days=7)),
+            replace(self.end, reset=None),
+            replace(self.end, reset=self.start.reset.replace(tzinfo=None)),
             replace(self.end, time=self.start.time),
             replace(self.end, time=self.end.time.replace(tzinfo=None)),
             replace(self.end, used=None),
@@ -77,6 +79,25 @@ class ProgressTest(unittest.TestCase):
     def test_raw_subpoint_changes_are_preserved(self):
         current = replace(self.end, progress=Fraction(701, 10), used=Fraction(52, 10))
         self.assertEqual(measure(self.start, current).efficiency, Fraction(1, 2))
+
+    def test_repeated_local_hour_uses_utc_order(self):
+        zone = ZoneInfo("Europe/Bucharest")
+        earlier = datetime(2026, 10, 25, 3, 50, tzinfo=zone, fold=0)
+        later = datetime(2026, 10, 25, 3, 10, tzinfo=zone, fold=1)
+        self.assertEqual(later.timestamp() - earlier.timestamp(), 1200)
+        start = replace(self.start, time=earlier)
+        end = replace(self.end, time=later)
+        self.assertEqual(measure(start, end).efficiency, Fraction(1, 2))
+        self.assertEqual(measure(end, start), Result())
+        self.assertEqual(measure(start, replace(end, time=earlier.astimezone(timezone.utc))), Result())
+
+    def test_reset_comparison_uses_utc_instant(self):
+        zone = ZoneInfo("Europe/Bucharest")
+        reset = datetime(2026, 10, 25, 3, 10, tzinfo=zone, fold=0)
+        start = replace(self.start, reset=reset)
+        end = replace(self.end, reset=reset.astimezone(timezone.utc))
+        self.assertEqual(measure(start, end).efficiency, Fraction(1, 2))
+        self.assertIsNone(measure(start, replace(end, reset=reset.replace(fold=1))).efficiency)
 
 
 class InstallTest(unittest.TestCase):

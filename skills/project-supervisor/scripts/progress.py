@@ -1,6 +1,6 @@
 """Pure arithmetic for an hourly or on-demand report. No I/O or stored state."""
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Optional
 
@@ -10,7 +10,7 @@ class Observation:
     time: datetime
     project: str
     rubric: str
-    reset: str
+    reset: Optional[datetime]
     progress: Optional[Fraction]
     used: Optional[Fraction]
     # True only for a whole-project score supported by comparable evidence.
@@ -30,10 +30,16 @@ class Result:
     deficit: Optional[Fraction] = None
 
 
+def _utc(value: Optional[datetime]) -> Optional[datetime]:
+    if value is None or value.utcoffset() is None:
+        return None
+    return value.astimezone(timezone.utc)
+
+
 def measure(previous: Observation, current: Observation) -> Result:
     """Accept paired samples only. Use Fraction for unrounded source values."""
-    if (previous.time.utcoffset() is None or current.time.utcoffset() is None
-            or current.time <= previous.time or not previous.project
+    start, end = _utc(previous.time), _utc(current.time)
+    if (start is None or end is None or end <= start or not previous.project
             or previous.project != current.project):
         return Result()
 
@@ -46,7 +52,8 @@ def measure(previous: Observation, current: Observation) -> Result:
             progress = None
 
     usage = None
-    if (previous.reset and previous.reset == current.reset
+    reset = _utc(previous.reset)
+    if (reset is not None and reset == _utc(current.reset)
             and all(v is not None and 0 <= v <= 100 for v in (previous.used, current.used))):
         usage = Fraction(current.used) - Fraction(previous.used)
         if usage < 0 or (usage == 0 and (previous.rounded_usage or current.rounded_usage)):
