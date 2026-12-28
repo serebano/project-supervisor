@@ -2,15 +2,24 @@
 
 These instructions are for the assigned reporting worker. The supervisor delegates all reading, measurement, verification, calculations, and record updates, including scheduled and fallback checks. The worker returns the evidence and proposed report. The supervisor evaluates the returned evidence and communicates the result. If no worker is available, the supervisor reports the blocker without executing the check.
 
+## On-demand reports
+
+Whenever the owner asks for a current progress report, including 10 or 15 minutes after the last report, the supervisor delegates a fresh observation. The worker reads the existing evidence and samples actual usage once for this request. Return the report in the requesting conversation using the [same eight sections and bars](#eight-sections-in-order) as the hourly report. Deliver all eight sections even when progress is zero or data is unavailable.
+
+1. Use the last valid completed automatic hourly report for this project as the default baseline. Verify the automation identity, completed run, published final result and matching observation. Skip pending, failed, duplicate or unverified runs. A draft, a prior on-demand response or the nominal scheduled time cannot serve as the baseline. If the owner specifies another interval, use that interval and explicitly identify its reference observation. If the requested reference is missing, state the gap instead of silently substituting another interval.
+2. Show both actual local observation times with time zone, the elapsed duration and the nominal hourly slot separately. Calculate the change and rate using actual timestamps, including a partial hour. For an explicitly requested interval, distinguish the requested bounds from the actual measurements. Never infer a reading for a missing time.
+3. Compare progress only on the same scope, rubric and denominator. Compare usage only within the same reset window. Show a reset separately from consumption and development gains. If no comparable baseline exists, report the current values with unavailable differences and rates. Preserve historical estimates with their dates and distinguish them from verified changes.
+4. Treat the hourly data and delivery history as read-only. Do not change the hourly baseline, register, schedule, archival or notifications. Do not reserve an hourly key, reconcile delivery by writing records, start a job, send a separate notification or archive a thread. Repeated requests stay in the conversation and never replace the automatic baseline.
+
 ## Authorized hourly reporting
 
-Use this format only when the owner requests hourly reporting. The supervisor assigns one reporting worker. The worker checks existing schedules, project, destination and permissions before making changes. Reuse the single matching independent job. If the inventory is incomplete or ambiguous, report the blocker. Create a job only with permission and confirmed absence. Keep monitors and other automations separate.
+The independent schedule requires explicit hourly authorization. The supervisor assigns one reporting worker. The worker checks existing schedules, project, destination and permissions before making changes. Reuse the single matching independent job. If the inventory is incomplete or ambiguous, report the blocker. Create a job only with permission and confirmed absence. Keep monitors and other automations separate.
 
 Use one local project cron job at minute 00 of every hour, every day, in local time. Run in a new thread per execution, independent of the supervisor. Enable normal notifications and deliver the report to the owner in the job result even with zero progress, missing evidence or errors. Verify the saved schedule, destination, enabled state and notification policy. Distinguish the computed next run from a scheduler-confirmed run. Continue until the owner stops reporting or the authorization expires.
 
 Each run is an assigned worker. Use the [connection guide](threads.md) for new threads before dependent work. Preserve the supervisor's exclusive coordination role. Use existing records for independent reporting. Never initiate peer messages, tests or services to fill gaps. Check the scheduled UTC hour as a unique key, then sample usage once per interval. Preserve the actual local time and elapsed interval, including delayed runs and schedule changes. Reconcile previous delivery before repeating anything.
 
-### Eight sections in order
+## Eight sections in order
 
 Use the owner's language, a local timestamp, the observation interval, tables and labeled bars. Include all eight sections. Show unknown values as unavailable and label historical estimates with their date. Use 20 characters per percentage bar, one filled block per five percentage points rounded to the nearest block. Show the numeric value separately. Never draw an empty bar for missing data.
 
@@ -24,6 +33,8 @@ Use the owner's language, a local timestamp, the observation interval, tables an
 8. **Verdict and priorities.** Report feasibility, blockers, owners, next milestone, next report time and evidence. Identify the missing evidence for unavailable calculations.
 
 ### Reversible archival
+
+Only an authorized automatic hourly run may perform this cleanup. On-demand reports never perform archival.
 
 Archival requires explicit authorization. Prepare and save the current report first. Before the final response, make one bounded cleanup pass with official thread inventory, read and archive tools. Keep the current report visible. If it is not ready, protect the latest completed report. Verify the exact automation ID from each candidate's run metadata, its earlier interval, completed final response, full history and current state. A title alone is insufficient. Exclude active, pending, human, mixed, newer or uncertain threads. Recheck each candidate immediately before archiving. Archive only previous completed reports of the same automation.
 
@@ -56,7 +67,7 @@ At the agreed interval, including hourly if requested, summarize the public rele
 
 Keep the latest observation separate from the last delivered report. Record time, method, revisions, denominators, raw values, usage, and evidence. Compute percentage-point changes from unrounded values. Flag changes in method, denominator, scope, or usage window. Mark the difference as incomparable unless you can reconstruct the same basis. Omit changes for the first observation.
 
-Reserve a unique ID for each report. After confirmed delivery, update history and the delivered baseline atomically. Use a transaction or write one temporary file in the same directory and rename it under a lock. Check the revision before concurrent writes. Keep the delivered baseline unchanged during interim checks. After an interruption, look up the report ID in delivery history and reconcile the outcome before resending.
+For automatic reports only, reserve a unique ID for each report. After confirmed delivery, update history and the delivered baseline atomically. Use a transaction or write one temporary file in the same directory and rename it under a lock. Check the revision before concurrent writes. Keep the delivered baseline unchanged during interim checks. After an interruption, look up the report ID in delivery history and reconcile the outcome before resending.
 
 ## Protect the reserve
 

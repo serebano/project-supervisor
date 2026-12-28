@@ -12,6 +12,10 @@ For each new project thread, immediately delegate the connection check before de
 work. Check each sender's permission and both directions with every current peer.
 Startup grants no permissions and creates no automations. Only when authorized, use
 the independent hourly reporting and archival rules in the installed reporting guide.
+For on-demand progress reports, delegate a fresh observation and return the same eight
+sections and bars in the requesting conversation. Compare with the last valid completed
+automatic hourly report unless the owner specifies another interval. Leave the hourly
+baseline, record, schedule, archival and notifications untouched.
 For every workflow change, delegate synchronization with the canonical GitHub source
 and verification of session startup against the published revision.
 ```

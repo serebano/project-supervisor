@@ -75,17 +75,40 @@ class InstallTest(unittest.TestCase):
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [previous])
         self.assertFalse(list(backups.rglob("bootstrap.md")))
 
+    def test_on_demand_reports_share_format_without_hourly_side_effects(self):
+        self.run_install()
+        guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
+        demand = guide.split("## On-demand reports")[1].split("## Authorized hourly reporting")[0]
+        for requirement in ("10 or 15 minutes", "a fresh observation", "once for this request",
+                            "in the requesting conversation", "same eight sections and bars",
+                            "last valid completed automatic hourly report for this project",
+                            "published final result and matching observation",
+                            "Skip pending, failed, duplicate or unverified runs",
+                            "a prior on-demand response", "If the owner specifies another interval",
+                            "both actual local observation times", "elapsed duration",
+                            "same reset window", "unavailable differences and rates",
+                            "hourly data and delivery history as read-only",
+                            "Do not change the hourly baseline, register, schedule, archival or notifications",
+                            "Do not reserve an hourly key", "never replace the automatic baseline"):
+            self.assertIn(requirement, demand)
+        self.assertIn("For automatic reports only, reserve a unique ID", guide)
+        self.assertIn("On-demand reports never perform archival", guide)
+        self.assertIn("## Eight sections in order", guide)
+        for document in (self.entry, self.skill / "references/bootstrap.md",
+                         self.skill / "agents/openai.yaml", self.source / "README.md"):
+            self.assertIn("on-demand", document.read_text(encoding="utf-8").lower())
+
     def test_hourly_reporting_and_archival_contract(self):
         self.run_install()
         guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
-        for requirement in ("only when the owner requests hourly reporting",
+        for requirement in ("The independent schedule requires explicit hourly authorization",
                             "Reuse the single matching independent job",
                             "minute 00 of every hour", "new thread per execution",
                             "normal notifications", "even with zero progress",
                             "Four 20-character bars", "usage recovered at reset separately",
                             "1, 2, 3 and 4 usage points", "30% reserve"):
             self.assertIn(requirement, guide)
-        sections = guide.split("### Eight sections in order")[1].split("### Reversible archival")[0]
+        sections = guide.split("## Eight sections in order")[1].split("### Reversible archival")[0]
         headings = [line.split("**")[1] for line in sections.splitlines() if ". **" in line]
         self.assertEqual(headings, ["Project and Codex.", "Hourly usage.",
                                     "Development and usage changes.", "Components.",

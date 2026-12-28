@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Use the same eight sections and bars for on-demand progress reports in the requesting conversation.
+- Compare a fresh observation with the last verified completed hourly run, or the owner's explicit interval. Show actual times, elapsed duration, reset boundaries and unavailable comparisons.
+- Keep on-demand observations out of the hourly baseline, register, schedule, archival and notifications. Include the rule in session startup and regression tests.
+
 ## 1.5.0
 
 - Specify one authorized independent hourly report at local minute 00, with a fresh thread, normal notifications and eight evidence-based sections.
