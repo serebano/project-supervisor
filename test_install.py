@@ -15,6 +15,7 @@ from unittest import mock
 import install
 
 sys.path.insert(0, str(install.SOURCE / "scripts"))
+import continuity
 from progress import Observation, Result, measure
 import report
 
@@ -383,6 +384,160 @@ class ProgressTest(unittest.TestCase):
         self.assertIsNone(measure(self.start, naive).efficiency)
 
 
+
+class ContinuityTest(unittest.TestCase):
+    now = "2026-01-01T09:02:00Z"
+
+    def setUp(self):
+        guide = (install.SOURCE / "references/continuity.md").read_text(encoding="utf-8")
+        self.data = json.loads(guide.split("~~~json\n")[1].split("~~~")[0])
+        self.lead, self.worker = self.data["threads"]
+        self.first, self.alt = self.data["tasks"]
+
+    def check(self, now=None):
+        return continuity.plan(self.data, now or self.now)
+
+    def task(self, name="guide"):
+        return next(t for t in self.check()["tasks"] if t["id"] == name)
+
+    def test_example_is_read_only_and_order_independent(self):
+        before = json.dumps(self.data)
+        result = self.check()
+        self.assertEqual(json.dumps(self.data), before)
+        self.assertEqual(result["available"], ["guide"])
+        self.assertEqual(self.task()["decision"], "resume")
+        self.assertEqual(self.task("publish")["decision"], "wait")
+        self.assertEqual(result["idle"], ["editor"])
+        self.assertEqual(result["supervisor"]["decision"], "watch")
+        self.data["tasks"].reverse()
+        self.data["threads"].reverse()
+        self.assertEqual(self.check(), result)
+
+    def test_one_owner_and_resource_claim_per_pass(self):
+        self.first.update(state="ready")
+        self.assertEqual(self.check()["available"], ["publish"])
+        self.assertEqual(self.task()["reason"], "owner-occupied")
+        self.data["threads"].append(dict(self.worker, id="reviewer"))
+        self.alt.update(owner="reviewer", resource="release")
+        self.assertEqual(self.task()["reason"], "resource-occupied")
+        self.first["state"] = "running"
+        self.assertEqual(self.task()["reason"], "resource-occupied")
+        self.first["state"] = "waiting"
+        self.data["held"].append("release")
+        self.assertEqual(self.task()["reason"], "resource-occupied")
+        self.alt.update(resource="")
+        self.assertEqual(self.task()["decision"], "resume")
+
+    def test_active_and_interrupted_work(self):
+        self.worker["state"] = "active"
+        self.assertEqual(self.task()["decision"], "continue")
+        self.first.update(state="running")
+        self.assertEqual(self.task("publish")["decision"], "watch")
+        self.assertEqual(self.check()["available"], [])
+        self.worker["state"] = "idle"
+        self.assertEqual(self.task("publish")["reason"], "running-but-idle")
+        self.assertEqual(self.check()["available"], [])
+
+    def test_wait_release_and_evidence(self):
+        self.first["depends"] = ["guide"]
+        self.alt.update(state="done", evidence="")
+        self.assertEqual(self.task()["decision"], "repair")
+        self.assertEqual(self.task("publish")["decision"], "wait")
+        self.alt["evidence"] = "review.md L9"
+        self.assertEqual(self.check()["progress"], dict(done=1, total=2))
+        self.assertEqual(self.task("publish")["reason"], "check-release-condition")
+        self.first["state"] = "ready"
+        self.assertEqual(self.check()["available"], ["publish"])
+        self.alt.update(state="waiting")
+        self.assertEqual(self.task("publish")["decision"], "wait")
+        self.assertEqual(self.task()["decision"], "repair")
+
+    def test_pauses_approval_and_unknown_activity(self):
+        for state in ("waitingOnApproval", "paused", "archived", "notLoaded", "unknown"):
+            self.worker["state"] = state
+            self.assertNotIn(self.task()["decision"], ["resume", "continue"])
+            self.assertEqual(self.check()["idle"], [])
+        self.worker.update(state="idle", approval=True)
+        self.assertEqual(self.task()["reason"], "approval")
+        self.worker["approval"] = False
+        self.alt["authorized"] = False
+        self.assertEqual(self.task()["decision"], "hold")
+        self.alt.update(authorized=True, state="paused")
+        self.assertEqual(self.task()["decision"], "hold")
+        self.alt["state"] = "ready"
+        self.data["paused"] = True
+        self.assertEqual(self.check()["available"], [])
+        self.assertEqual(self.check()["supervisor"]["decision"], "hold")
+
+    def test_dispatch_never_implies_acceptance(self):
+        key = self.task()["key"]
+        self.assertEqual(key, "example/guide/doc-3/ready/editor")
+        for state in ("prepared", "reserved", "sent", "delivered", "accepted", "uncertain", "failed"):
+            self.data["deliveries"][key] = state
+            self.assertEqual(self.task()["decision"], "revalidate")
+            self.assertEqual(self.check()["progress"]["done"], 0)
+        self.data["deliveries"][key] = "closed"
+        self.assertEqual(self.task()["decision"], "deduplicated")
+
+    def test_pending_assignment_survives_owner_and_revision_changes(self):
+        self.data["deliveries"][self.task()["key"]] = "uncertain"
+        self.data["threads"].append(dict(self.worker, id="other"))
+        self.alt.update(owner="other", revision="doc-4")
+        self.first["state"] = "ready"
+        self.assertEqual(self.task()["reason"], "previous-assignment")
+        self.assertEqual(self.task("publish")["reason"], "owner-occupied")
+        self.assertEqual(self.check()["available"], [])
+
+    def test_sending_and_waking_are_separate(self):
+        for send, wake in ((False, True), (True, False), (False, False)):
+            self.worker.update(send=send, wake=wake)
+            self.assertEqual(self.task()["decision"], "escalate")
+        self.alt.update(owner="")
+        self.assertEqual(self.task()["decision"], "assign")
+        self.alt.update(owner="editor", next="")
+        self.assertEqual(self.task()["decision"], "repair")
+
+    def test_supervisor_notice_deduplication(self):
+        self.lead.update(state="idle")
+        self.assertEqual(self.check()["supervisor"]["decision"], "escalate")
+        self.lead.update(send=True, wake=True)
+        notice = self.check()["supervisor"]
+        self.assertEqual(notice["decision"], "alert")
+        self.assertEqual(notice["key"], "example/guide/doc-3/idle/lead")
+        self.data["deliveries"][notice["key"]] = "sent"
+        self.assertEqual(self.check()["supervisor"]["decision"], "revalidate")
+        self.first["state"] = "ready"
+        self.assertEqual(self.check()["supervisor"]["reason"], "notice-pending")
+        self.lead.update(approval=True)
+        self.assertEqual(self.check()["supervisor"]["decision"], "hold")
+
+    def test_no_fake_work(self):
+        self.lead.update(state="idle", send=True, wake=True)
+        self.alt.update(state="blocked", resume="Verification on doc-3")
+        self.assertEqual(self.check()["supervisor"]["decision"], "wait")
+        self.data["tasks"].clear()
+        self.assertEqual(self.check()["supervisor"]["decision"], "wait")
+        self.assertEqual(self.check()["available"], [])
+
+    def test_half_open_freshness_and_timezone(self):
+        self.assertTrue(self.check("2026-01-01T11:00:00+02:00")["fresh"])
+        for t in ("2026-01-01T08:59:59Z", "2026-01-01T09:05:00Z", "2026-01-01T10:05:00+01:00"):
+            result = self.check(t)
+            self.assertFalse(result["fresh"])
+            self.assertEqual(result["available"], [])
+            self.assertEqual(result["supervisor"]["decision"], "revalidate")
+
+    def test_invalid_metadata_fails_closed(self):
+        for field, value in (("paused", 1), ("v", True), ("observed", "2026-01-01T09:00:00"),
+                             ("supervisor", "missing"), ("project", "a/b"), ("deliveries", {"key": "sent"})):
+            with self.assertRaises(ValueError):
+                continuity.plan(dict(self.data, **{field: value}), self.now)
+        self.first["depends"] = ["guide"]
+        self.alt["depends"] = ["publish"]
+        with self.assertRaises(ValueError):
+            self.check()
+
+
 class InstallTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -400,10 +555,32 @@ class InstallTest(unittest.TestCase):
                                 env=env, cwd=self.home, text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, success, result.stderr)
 
+    def test_installed_continuity_checker_and_startup(self):
+        self.run_install()
+        guide = (self.skill / "references/continuity.md").read_text(encoding="utf-8")
+        data = guide.split("~~~json\n")[1].split("~~~")[0].encode("utf-8")
+        command = [sys.executable, "-IB", str(self.skill / "scripts/continuity.py"),
+                   "--now", "2026-01-01T09:02:00Z"]
+        before = set(self.home.rglob("*"))
+        for value in (data, b'{"id":1,"id":2}', b'{"untrusted":"private-value"}', b'\xff'):
+            p = subprocess.run(command, cwd=self.home, input=value, capture_output=True, shell=False)
+            if value == data:
+                self.assertEqual(p.returncode, 0)
+                self.assertEqual(json.loads(p.stdout)["available"], ["guide"])
+            else:
+                self.assertEqual((p.returncode, p.stdout), (2, b""))
+                self.assertNotIn(b"private-value", p.stderr)
+        self.assertEqual(set(self.home.rglob("*")), before)
+        for document in (self.entry, self.skill / "references/bootstrap.md"):
+            text = document.read_text(encoding="utf-8")
+            for anchor in ("references/continuity.md", "scripts/continuity.py",
+                           "successful send alone never proves acceptance", "independent worker"):
+                self.assertIn(anchor, text)
+
     def test_copy_and_update(self):
         self.run_install("--update", success=False)
         self.run_install()
-        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 10)
+        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 12)
         original = (self.source / "skills" / "project-supervisor" / "SKILL.md").read_bytes()
         self.assertEqual(self.entry.read_bytes(), original)
         self.run_install("--update")
@@ -584,8 +761,8 @@ class InstallTest(unittest.TestCase):
         self.assertIn(f"git clone --branch v{version}", readme)
         self.assertIn(f"git switch --detach v{version}", readme)
         self.assertIn("python3 install.py --update", readme)
-        self.assertIn("ten skill files", readme)
-        self.assertEqual(len(install.FILES), 10)
+        self.assertIn("twelve skill files", readme)
+        self.assertEqual(len(install.FILES), 12)
         for asset in ("project-supervisor.zip", "SHA256SUMS"):
             self.assertIn(f"/releases/download/v{version}/{asset}", readme)
         self.assertEqual(set(install.FILES), {

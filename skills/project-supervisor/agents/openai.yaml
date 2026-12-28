@@ -1,7 +1,7 @@
 interface:
   display_name: "Project Supervisor"
   short_description: "Coordinate agents, unblock work, and track progress"
-  default_prompt: "Use $project-supervisor to coordinate this project. Delegate every task, including inspection and verification. For each new project thread, immediately assign a worker to check the roster, sender permissions and both directions with every peer before dependent work. Keep handoffs inert without shell evaluation. Block each QA launch until isolation and exclusive slot ownership are verified. Use the reporting guide for authorized hourly reports and on-demand reports in the requesting conversation. For workflow changes, delegate canonical GitHub synchronization and session startup verification. Report any blocker without taking over."
+  default_prompt: "Use $project-supervisor to coordinate this project. Delegate every task, including inspection and verification. For each new project thread, immediately assign a worker to check the roster, sender permissions and both directions with every peer before dependent work. On handoff, immediately delegate the offline continuity check covering the team and supervisor. Keep handoffs inert without shell evaluation. Block each QA launch until isolation and exclusive slot ownership are verified. Use the reporting guide for authorized hourly reports and on-demand reports in the requesting conversation. For workflow changes, delegate canonical GitHub synchronization and session startup verification. Report any blocker without taking over."
 
 policy:
   allow_implicit_invocation: true

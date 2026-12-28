@@ -18,14 +18,14 @@ the existing evidence and report ownership, progress, and the first blocker.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.10.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
-On Windows, you can use `py -3` in place of `python3`. The installer copies only the ten skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
+On Windows, you can use `py -3` in place of `python3`. The installer copies only the twelve skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.9.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.9.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.9.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.10.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.10.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.10.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
@@ -43,6 +43,10 @@ The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look t
 - State the priority, boundaries, and permitted actions. Ask a worker to verify model availability and the relevant project state.
 - To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to assign a worker to verify the result and coordinate resumption.
 - For a progress report, ask for implementation progress, functional test results, and the first blocker separately. The [reporting guide](skills/project-supervisor/references/reporting.md) explains estimates and the weekly usage reserve.
+
+## Keep authorized work moving
+
+Before a worker stops, record the next concrete step and its owner, or the blocker and exact condition for resuming. When a result arrives, check the ready queue immediately. One independent worker checks the team and supervisor with the [offline continuity check](skills/project-supervisor/references/continuity.md). It reads one small observation and suggests at most one next step per worker. It sends no messages and starts no timers. A successful dispatch still needs evidence of acceptance. An already authorized independent monitor can use the same check as a fallback.
 
 ## Hourly reports and cleanup
 
@@ -76,12 +80,12 @@ For example, with eight peers the new thread needs 16 directional checks. If all
 
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.9.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.10.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.9.0
+git switch --detach v1.10.0
 python3 install.py --update
 ```
 
