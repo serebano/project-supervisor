@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Report measured global progress per Codex point in section 3 of hourly and on-demand reports. Show final quota, reserve margin and deficit in section 7 only with positive comparable efficiency.
+- Retain the source basis of new hourly observations without rewriting history. Keep on-demand measurements separate.
+- Bundle a pure arithmetic helper and test incompatible rubrics, reset boundaries, rounded readings, zero and negative rates, missing evidence and hypothetical gains.
+
 ## 1.6.0
 
 - Use the same eight sections and bars for on-demand progress reports in the requesting conversation.

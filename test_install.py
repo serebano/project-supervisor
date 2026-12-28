@@ -1,5 +1,8 @@
 """Exercise the installer only in disposable home directories."""
 import os
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +11,72 @@ import unittest
 from unittest import mock
 
 import install
+
+sys.path.insert(0, str(install.SOURCE / "scripts"))
+from progress import Observation, Result, measure
+
+
+class ProgressTest(unittest.TestCase):
+    def setUp(self):
+        self.start = Observation(datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                 "project", "global-v1", "cycle", Fraction(70),
+                                 Fraction(5), verified=True)
+        self.end = replace(self.start, time=self.start.time + timedelta(minutes=15),
+                           progress=Fraction(72), used=Fraction(9))
+
+    def test_conditional_projection_and_reserve(self):
+        result = measure(self.start, self.end)
+        self.assertEqual(result.efficiency, Fraction(1, 2))
+        self.assertEqual(result.required, 56)
+        self.assertEqual(result.final_quota, 35)
+        self.assertEqual(result.reserve_margin, 5)
+        self.assertEqual(result.deficit, 0)
+        # A reserve shortfall can occur even with a positive final quota.
+        low = measure(self.start, replace(self.end, used=Fraction(10)))
+        self.assertEqual((low.final_quota, low.reserve_margin, low.deficit), (20, -10, 0))
+
+    def test_deficit_is_not_clamped(self):
+        outcome = measure(self.start, replace(self.end, progress=Fraction(71)))
+        self.assertEqual(outcome.final_quota, -25)
+        self.assertEqual(outcome.reserve_margin, -55)
+        self.assertEqual(outcome.deficit, 25)
+
+    def test_zero_and_negative_efficiency_do_not_extrapolate(self):
+        for score, expected in ((70, 0), (69, Fraction(-1, 4))):
+            result = measure(self.start, replace(self.end, progress=Fraction(score)))
+            self.assertEqual(result.efficiency, expected)
+            self.assertIsNone(result.required)
+            self.assertIsNone(result.final_quota)
+            self.assertIsNone(result.reserve_margin)
+
+    def test_comparability_and_unavailable_inputs(self):
+        invalid = (
+            replace(self.end, project="another"),
+            replace(self.end, rubric="module"),
+            replace(self.end, rubric="global-v2"),
+            replace(self.end, reset="next"),
+            replace(self.end, reset=""),
+            replace(self.end, time=self.start.time),
+            replace(self.end, time=self.end.time.replace(tzinfo=None)),
+            replace(self.end, used=None),
+            replace(self.end, progress=None),
+            replace(self.end, used=self.start.used),
+            replace(self.end, used=Fraction(4)),
+            replace(self.end, progress=self.start.progress, rounded_progress=True),
+            replace(self.end, used=self.start.used, rounded_usage=True),
+            replace(self.end, progress=Fraction(77), verified=False),
+            replace(self.end, progress=Fraction(78), verified=False),
+        )
+        for sample in invalid:
+            with self.subTest(sample=sample):
+                result = measure(self.start, sample)
+                self.assertIsNone(result.efficiency)
+                self.assertIsNone(result.final_quota)
+                self.assertIsNone(result.reserve_margin)
+
+    def test_raw_subpoint_changes_are_preserved(self):
+        current = replace(self.end, progress=Fraction(701, 10), used=Fraction(52, 10))
+        self.assertEqual(measure(self.start, current).efficiency, Fraction(1, 2))
 
 
 class InstallTest(unittest.TestCase):
@@ -30,7 +99,7 @@ class InstallTest(unittest.TestCase):
     def test_copy_and_update(self):
         self.run_install("--update", success=False)
         self.run_install()
-        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 5)
+        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 6)
         original = (self.source / "skills" / "project-supervisor" / "SKILL.md").read_bytes()
         self.assertEqual(self.entry.read_bytes(), original)
         self.run_install("--update")
@@ -98,6 +167,26 @@ class InstallTest(unittest.TestCase):
                          self.skill / "agents/openai.yaml", self.source / "README.md"):
             self.assertIn("on-demand", document.read_text(encoding="utf-8").lower())
 
+    def test_efficiency_contract_is_installed_in_both_formats(self):
+        self.run_install()
+        guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
+        for requirement in ("Efficiency and final quota in both formats", "Section 3.",
+                            "Section 7.", "rubric identifier", "numerator and denominator",
+                            "actual local and UTC timestamps", "usedPercent", "resetsAt",
+                            "Never rewrite historical observations", "same two observations",
+                            "Hypothetical gains of 7–8 points are not demonstrated progress",
+                            "efficiency = global progress change (pp) / Codex usage consumed (pp)",
+                            "required = (100 − current global progress) / efficiency",
+                            "final quota = available now − required", "reserve margin = final quota − 30",
+                            "without a future reset", "mark the projection and margin unavailable"):
+            self.assertIn(requirement, guide)
+        for filename in ("SKILL.md", "references/bootstrap.md"):
+            text = (self.skill / filename).read_text(encoding="utf-8")
+            self.assertIn("section 3", text)
+            self.assertIn("section 7", text)
+        helper = "scripts/progress.py"
+        self.assertEqual((self.skill / helper).read_bytes(), (install.SOURCE / helper).read_bytes())
+
     def test_hourly_reporting_and_archival_contract(self):
         self.run_install()
         guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
@@ -129,12 +218,13 @@ class InstallTest(unittest.TestCase):
         self.assertIn(f"git clone --branch v{version}", readme)
         self.assertIn(f"git switch --detach v{version}", readme)
         self.assertIn("python3 install.py --update", readme)
-        self.assertIn("five skill files", readme)
-        self.assertEqual(len(install.FILES), 5)
+        self.assertIn("six skill files", readme)
+        self.assertEqual(len(install.FILES), 6)
         for asset in ("project-supervisor.zip", "SHA256SUMS"):
             self.assertIn(f"/releases/download/v{version}/{asset}", readme)
         self.assertEqual(set(install.FILES), {
-            p.relative_to(install.SOURCE).as_posix() for p in install.SOURCE.rglob("*") if p.is_file()
+            p.relative_to(install.SOURCE).as_posix() for p in install.SOURCE.rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts
         })
 
     def test_supervisor_never_executes_tasks(self):
