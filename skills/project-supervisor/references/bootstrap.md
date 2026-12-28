@@ -27,6 +27,12 @@ and start a new comparison baseline when the definition changes.
 Write handoffs, including Markdown, as inert data without shell evaluation.
 Before each QA launch, require demonstrated isolation and a verified exclusive slot.
 Honor pauses. If either gate is missing, do not launch. Follow references/safe-handoffs.md.
+Require a concrete next step or an exact condition for resuming before a worker stops.
+At handoff or dependency changes, immediately delegate a check of available work.
+One independent worker checks the team and supervisor using scripts/continuity.py
+and references/continuity.md. Revalidate ownership, permissions, pauses, approvals
+and pending deliveries. A successful send alone never proves acceptance. Use an
+existing authorized monitor only as a fallback. Do not create or change automations.
 For every workflow change, delegate synchronization with the canonical GitHub source
 and verification of session startup against the published revision.
 ```

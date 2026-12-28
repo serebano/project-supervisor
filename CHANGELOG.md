@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+
+- Add a one-pass offline continuity check for workers and the supervisor, including dependencies, exclusive resources, permission gates and pending handoffs.
+- Require an actionable next step or a documented wait at handoff. Recheck before dispatch and preserve existing pauses.
+- Include the checker and its guide in the installer and startup instructions. No schedule or permission changes.
+
 ## 1.9.0
 
 - Require inert handoffs and document safe, literal Markdown writing. Bundle a writer that accepts data on standard input without shell evaluation.
