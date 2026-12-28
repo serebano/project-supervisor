@@ -42,6 +42,17 @@ def parse_json(text):
     return json.loads(text, object_pairs_hook=unique_object, parse_float=Decimal)
 
 
+def encode_json(value):
+    """Keep legacy decimal literals exact when appending a compact observation."""
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, list):
+        return "[" + ",".join(encode_json(v) for v in value) + "]"
+    if isinstance(value, dict):
+        return "{" + ",".join(encode_json(k) + ":" + encode_json(v) for k, v in value.items()) + "}"
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
+
+
 def stamp(value):
     require(isinstance(value, str), "ora trebuie să fie ISO 8601")
     time = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -90,7 +101,8 @@ def evaluate(path, root):
     """Validate one complete snapshot. A missing proof invalidates the global score."""
     path, root = path.resolve(), root.resolve()
     require(root in path.parents, "grila este în afara dosarului autorizat")
-    grid = parse_json(path.read_text(encoding="utf-8"))
+    raw = path.read_bytes()
+    grid = parse_json(raw.decode("utf-8"))
     fields(grid, ("schema_version", "rubric_id", "project", "as_of", "components"))
     require(type(grid["schema_version"]) is int and grid["schema_version"] == 1, "schemă necunoscută")
     project = label(grid["project"])
@@ -98,6 +110,7 @@ def evaluate(path, root):
     as_of = stamp(grid["as_of"])
     require(isinstance(grid["components"], list) and grid["components"], "grilă goală")
     components, criteria, cache, rows, definition, gaps = set(), set(), {}, [], [], []
+    stages = {}
     total = score = Fraction(0)
     for component in grid["components"]:
         fields(component, ("id", "name", "weight", "criteria"))
@@ -107,6 +120,8 @@ def evaluate(path, root):
         require(isinstance(component["criteria"], list) and component["criteria"], "criterii lipsă")
         earned = points = Fraction(0)
         rules = []
+        counts = {stage: [0, 0] for stage in STAGES}
+        references = 0
         for criterion in component["criteria"]:
             fields(criterion, ("id", "stage", "points", "criterion", "met", "evidence", "gap"))
             rule = identifier(criterion["id"], criteria)
@@ -122,8 +137,11 @@ def evaluate(path, root):
             require(not met or evidence, "criteriu bifat fără dovadă")
             locations = [proof(entry, path.parent, root, cache) for entry in evidence]
             require(len(locations) == len(set(locations)), "dovadă duplicată")
+            references += len(locations)
+            counts[stage][1] += 1
             if met:
                 earned += value
+                counts[stage][0] += 1
             else:
                 gaps.append((name, label(criterion["gap"])))
         require(points == weight, "suma criteriilor diferă de pondere")
@@ -131,11 +149,13 @@ def evaluate(path, root):
         total += weight
         score += earned
         rows.append((name, earned, weight))
+        stages[name] = (counts, references)
     require(total == 100, "suma ponderilor trebuie să fie 100")
     canonical = json.dumps([1, project, grid_id, sorted(definition)], ensure_ascii=False,
                            separators=(",", ":")).encode("utf-8")
     digest = hashlib.sha256(canonical).hexdigest()
-    return dict(project=project, grid=grid_id, digest=digest, as_of=as_of,
+    return dict(project=project, grid=grid_id, digest=digest, snapshot=hashlib.sha256(raw).hexdigest(),
+                stages=stages, as_of=as_of,
                 score=score, rows=rows, gaps=gaps, criteria=len(criteria), files=len(cache))
 
 
@@ -195,7 +215,7 @@ def table(headers, rows):
                      + ["| " + " | ".join(row) + " |" for row in rows])
 
 
-def render(grid, sample, previous, data, slot=None, reason=None, older=None):
+def render(grid, sample, previous, data, slot=None, reason=None, older=None, reference=None):
     result = measure(previous, sample) if previous else Result()
     progress, used = sample.progress, sample.used
     remaining = None if progress is None else 100 - progress
@@ -206,7 +226,8 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None):
     compare = previous.time.isoformat() if previous else UNKNOWN
     interval = f"{compare} → {sample.time.isoformat()} · {fmt(elapsed, ' s')}"
     title = f"# 📊 {sample.project} — Raport " + ("orar" if slot else "la cerere")
-    report = [title, f"**{interval}**" + (f" · Reper {slot}" if slot else "")]
+    nominal = slot or reference or UNKNOWN
+    report = [title, f"**{interval}** · Reper nominal {nominal}"]
     headings = ("Progres general vs. Codex Usage", "Evoluția consumului Codex",
                 "Evoluția dezvoltării", "Progresul pe componente",
                 "Ce am câștigat de la raportul precedent", "Suntem în plus sau în minus cu usage-ul?",
@@ -244,9 +265,11 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None):
                             "Grilă nouă, schimbată sau fără valori sursă." if result.progress_delta is None else
                             "Reset diferit sau consum nedeterminabil." if result.usage_delta is None else
                             "Consum zero." if result.usage_delta == 0 else "Aceeași grilă și același reset.")
-    reset_change = bool(previous and previous.reset and sample.reset and previous.reset != sample.reset)
-    if reset_change:
-        comparison += " Reset între citiri. Recuperarea exactă este indisponibilă."
+    if previous and previous.reset and sample.reset and previous.reset != sample.reset:
+        if previous.reset <= sample.time.astimezone(timezone.utc):
+            comparison += " Reset între citiri. Recuperarea exactă este indisponibilă."
+        else:
+            comparison += " Ora resetului viitor s-a modificat. Nu există dovadă de reset efectuat."
     section(3, f"{interval} · {comparison}",
             table(("Indicator", "Valoare"), [
                 ("Δ progres global", fmt(result.progress_delta, " pp")),
@@ -255,16 +278,21 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None):
             f"Grilă {grid['grid']} · {grid['criteria']} criterii · {grid['files']} fișiere · "
             f"probe la {grid['as_of'].isoformat()}." if grid else "Grilă indisponibilă.")
     rows = sorted(grid["rows"], key=lambda row: (-row[1] / row[2], row[0])) if grid else []
-    section(4, table(("Componentă", "Puncte", "Progres"), [
-        (name, f"{fmt(earned)}/{fmt(weight)}", f"{bar(earned * 100 / weight)} {fmt(earned * 100 / weight, '%')}")
-        for name, earned, weight in rows]) if rows else UNKNOWN)
+    def component_row(name, earned, weight):
+        counts, references = grid["stages"][name]
+        stages = " · ".join(f"{done}/{total}" for done, total in counts.values())
+        return (name, f"{fmt(earned)}/{fmt(weight)}", f"{bar(earned * 100 / weight)} {fmt(earned * 100 / weight, '%')}",
+                stages, str(references))
+
+    section(4, table(("Componentă", "Puncte", "Progres", "Impl. · Test · Live", "Probe"),
+                     [component_row(*row) for row in rows]) if rows else UNKNOWN)
     work = data.get("results", [])
     versions = data.get("versions", {})
     section(5, "\n".join("- " + label(item) for item in work) or "Rezultate noi indisponibile.",
             "Versiuni publice · " + (" · ".join(label(k) + " " + label(v) for k, v in versions.items()) or UNKNOWN))
     until = seconds(sample.time, sample.reset) if sample.reset else None
     plan = Fraction(70) * (WINDOW * 60 - until) / (WINDOW * 60) - used if until is not None else None
-    suggested = budget * HOUR / until if until else None
+    suggested = max(0, budget) * HOUR / until if until else None
     reset = sample.reset.astimezone(sample.time.tzinfo).isoformat() if sample.reset else UNKNOWN
     since = WINDOW * 60 - until if until is not None else None
     cycle_rate = used * HOUR / since if since else None
@@ -281,6 +309,7 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None):
     section(6, f"Reset {reset} · Timp rămas {fmt(until / HOUR if until else None, ' h')}.",
             f"Abatere față de plan {fmt(plan, ' pp')} · Ritm recomandat {fmt(suggested, ' pp/h')} "
             f"· {fmt(suggested * 24 if suggested is not None else None, ' pp/zi')}.",
+            f"Deficit față de rezervă {fmt(max(0, -budget) if budget is not None else None, ' pp')}.",
             f"Ritm mediu de la începutul ciclului {fmt(cycle_rate, ' pp/h')}. "
             f"Proiecție condițională la acest ritm, fără reset · Rezervă {projected(budget)} · "
             f"Epuizare {projected(available)}.")
@@ -298,14 +327,21 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None):
             f"· Marjă peste 30 pp {fmt(result.reserve_margin, ' pp')} · Deficit {fmt(result.deficit, ' pp')}.")
     gaps = grid["gaps"] if grid else []
     priorities = data.get("priorities", [])
+    next_hour = (stamp(slot) + timedelta(hours=1) if slot else
+                 sample.time.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
+    next_local = next_hour.astimezone(sample.time.tzinfo).isoformat(timespec="minutes")
+    feasibility = ("Finalizat" if remaining == 0 else UNKNOWN if result.final_quota is None else
+                   "Deficit de cotă" if result.final_quota < 0 else
+                   "Sub rezervă" if result.reserve_margin < 0 else "Fezabil la randamentul observat")
     section(8, f"Priorități · {' → '.join(label(p) for p in priorities) or UNKNOWN}",
+            f"Responsabil · {label(data.get('owner', UNKNOWN))} · Fezabilitate · {feasibility}",
             f"Primul criteriu deschis · {gaps[0][0]} — {gaps[0][1]}" if gaps else
             ("Toate criteriile sunt îndeplinite." if grid else comparison),
-            f"Următorul reper · {label(data.get('next', UNKNOWN))}")
+            f"Următorul reper · {label(data.get('next', UNKNOWN))} · Raport orar estimat {next_local}")
     return "\n\n".join(report) + "\n"
 
 
-def previous_records(ledger, requested, confirmation):
+def previous_records(ledger, requested, confirmation, time):
     """Inspect only the local ledger. A verified final message can confirm the last pending run."""
     rows = ledger["observations"]
     require(isinstance(rows, list), "registru invalid")
@@ -317,10 +353,18 @@ def previous_records(ledger, requested, confirmation):
         require(confirmation["automationId"] == ledger["automationId"], "automatizare diferită")
         for key in ("threadId", "turnId", "messageId"):
             label(confirmation[key])
+        require(not any((row.get("deliveryEvidence") or {}).get("messageId") == confirmation["messageId"]
+                        for row in rows[:-1]), "mesaj de livrare reutilizat")
         require(type(confirmation["completedAt"]) is int, "finalizare invalidă")
         record = rows[-1]
-        require(confirmation["completedAt"] >= stamp(record["localTime"]).timestamp(), "finalizare prematură")
+        require(stamp(record["localTime"]).timestamp() <= confirmation["completedAt"] <= time.timestamp(),
+                "finalizare în afara intervalului")
         if record.get("delivery") in ("pending_unconfirmed", "prepared"):
+            attempt = record.get("deliveryAttempt") or {}
+            require(attempt.get("threadId") and attempt.get("automationId") == ledger["automationId"]
+                    and attempt["threadId"] == confirmation["threadId"]
+                    and (not attempt.get("turnId") or attempt["turnId"] == confirmation["turnId"]),
+                    "identitate de livrare diferită sau necunoscută")
             record["delivery"] = "confirmed"
             record["deliveryEvidence"] = {k: v for k, v in confirmation.items() if k != "slot"}
     valid = []
@@ -328,15 +372,21 @@ def previous_records(ledger, requested, confirmation):
         if requested and row["id"] != requested:
             continue
         evidence = row.get("deliveryEvidence") or {}
+        completed = evidence.get("completedAt")
+        if completed is None and evidence.get("turnCompletedUTC"):
+            completed = stamp(evidence["turnCompletedUTC"]).timestamp()
         if (row.get("delivery") in DELIVERED and evidence.get("messageId")
-                and evidence.get("automationId") == ledger["automationId"]):
+                and evidence.get("threadId") and evidence.get("turnId")
+                and evidence.get("automationId") == ledger["automationId"]
+                and type(completed) in (int, float)
+                and stamp(row["localTime"]).timestamp() <= completed <= time.timestamp()):
             valid.append(row)
             if len(valid) == 2:
                 break
     return valid
 
 
-def compact_record(slot, sample, grid, reason, previous):
+def compact_record(slot, sample, grid, reason, previous, attempt):
     result = measure(previous, sample) if previous else Result()
     comparison = dict(gridId=grid["grid"] if grid else None, scope=sample.project,
                       method="weighted-criteria-v1" if grid else None,
@@ -344,15 +394,17 @@ def compact_record(slot, sample, grid, reason, previous):
                       denominator=100 if grid else None, reason=reason)
     if grid:
         comparison["asOf"] = grid["as_of"].isoformat()
+        comparison["snapshotDigest"] = grid["snapshot"]
         comparison["components"] = [[name, str(score), str(weight)] for name, score, weight in grid["rows"]]
-    usage = dict(windowDurationMins=WINDOW, usedPercent=float(sample.used) if sample.used is not None else None,
+    usage = dict(windowDurationMins=WINDOW, usedPercent=(Decimal(sample.used.numerator) /
+                 Decimal(sample.used.denominator)) if sample.used is not None else None,
                  resetsAt=int(sample.reset.timestamp()) if sample.reset else None)
     return dict(id=slot, scheduledUTC=slot, localTime=sample.time.isoformat(),
                 utcTime=sample.time.astimezone(timezone.utc).isoformat(),
                 globalComparison=comparison, usage=usage,
                 projectPercent=str(sample.progress) if grid else None,
                 projectDeltaPP=str(result.progress_delta) if result.progress_delta is not None else None,
-                delivery="pending_unconfirmed", deliveryEvidence=None)
+                delivery="pending_unconfirmed", deliveryEvidence=None, deliveryAttempt=attempt)
 
 
 @contextmanager
@@ -364,10 +416,10 @@ def locked_ledger(path, write):
     with path.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         original = path.read_bytes()
-        ledger = json.loads(original, object_pairs_hook=unique_object)
+        ledger = parse_json(original)
         yield ledger
         # Preserve existing observations, including legacy numeric values.
-        serialized = json.dumps(ledger, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        serialized = encode_json(ledger)
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             temp = Path(tmp.name)
             tmp.write((serialized + "\n").encode("utf-8"))
@@ -387,6 +439,14 @@ def run(args, data):
     require(root in path.parents, "registru în afara dosarului autorizat")
     require(not args.slot or re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:00Z", args.slot), "reper invalid")
     require(not args.slot or not args.baseline, "reperul explicit este numai pentru raportul la cerere")
+    if args.slot:
+        label(args.automation_id)
+        require(-900 <= seconds(stamp(args.slot), time) < HOUR, "eșantion în afara intervalului programat")
+        attempt = data.get("deliveryAttempt")
+        fields(attempt, ("automationId", "threadId", "turnId"))
+        require(attempt["automationId"] == args.automation_id, "identitate de rulare diferită")
+        label(attempt["threadId"])
+        label(attempt["turnId"])
     require(isinstance(data.get("results", []), list) and isinstance(data.get("priorities", []), list)
             and isinstance(data.get("versions", {}), dict), "rezultate invalide")
     reason = None
@@ -411,7 +471,9 @@ def run(args, data):
             require(not any(row["id"] == args.slot for row in ledger["observations"]), "interval deja înregistrat")
             require(not ledger["observations"] or stamp(args.slot) > stamp(ledger["observations"][-1]["id"]),
                     "interval anterior ultimei observații")
-        records = previous_records(ledger, args.baseline, data.get("confirmation"))
+            require(not ledger["observations"] or seconds(stamp(ledger["observations"][-1]["localTime"]), time) > 0,
+                    "eșantion anterior ultimei observații")
+        records = previous_records(ledger, args.baseline, data.get("confirmation"), time)
         previous = prior_sample(records[0], project) if records else None
         older = prior_sample(records[1], project) if len(records) > 1 else None
         if previous and seconds(previous.time, time) <= 0:
@@ -420,11 +482,21 @@ def run(args, data):
             older = None
         if args.baseline and not records:
             reason = "Reperul solicitat este indisponibil."
+        if grid:
+            for row in reversed(ledger["observations"]):
+                recorded = row.get("globalComparison") or {}
+                if recorded.get("fingerprint") == grid["digest"] and recorded.get("asOf"):
+                    if seconds(stamp(recorded["asOf"]), grid["as_of"]) < 0:
+                        grid, reason = None, "Grila este anterioară ultimei versiuni observate."
+                    break
+        fresh = bool(grid and (not previous or seconds(previous.time, grid["as_of"]) > 0))
+        if grid and previous and not fresh:
+            reason = "Grila nu are o verificare ulterioară reperului. Scorul este cel documentat la data grilei."
         sample = Observation(time, project, grid["digest"] if grid else "", reset,
-                             grid["score"] if grid else None, used, verified=bool(grid), rounded_usage=True)
-        output = render(grid, sample, previous, data, args.slot, reason, older)
+                             grid["score"] if grid else None, used, verified=fresh, rounded_usage=True)
+        output = render(grid, sample, previous, data, args.slot, reason, older, records[0]["id"] if records else None)
         if write:
-            ledger["observations"].append(compact_record(args.slot, sample, grid, reason, previous))
+            ledger["observations"].append(compact_record(args.slot, sample, grid, reason, previous, attempt))
         return output
 
 
@@ -442,7 +514,8 @@ def main():
     try:
         if args.check:
             grid = evaluate(args.rubric, args.root)
-            print(json.dumps(dict(grid=grid["grid"], fingerprint=grid["digest"], points=str(grid["score"]),
+            print(json.dumps(dict(grid=grid["grid"], fingerprint=grid["digest"], snapshot=grid["snapshot"],
+                                  points=str(grid["score"]),
                                   total=100, components=len(grid["rows"]), criteria=grid["criteria"],
                                   files=grid["files"], gaps=len(grid["gaps"])), ensure_ascii=False))
             return

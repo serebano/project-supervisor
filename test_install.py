@@ -31,6 +31,7 @@ class ReportTest(unittest.TestCase):
         (self.root / "proof.md").write_text("Verified behavior\nSecond observation\n", encoding="utf-8")
         self.template = json.loads((install.SOURCE / "references/rubric-v1.json").read_text(encoding="utf-8"))
         self.data = dict(sampledAt="2026-01-01T09:00:00+00:00",
+                         deliveryAttempt=dict(automationId="job", threadId="thread", turnId="turn"),
                          usage=dict(windowDurationMins=10080, usedPercent=10,
                                     resetsAt=int(datetime(2026, 1, 7, tzinfo=timezone.utc).timestamp())))
         self.save_grid()
@@ -111,10 +112,10 @@ class ReportTest(unittest.TestCase):
 
     def test_hourly_then_demand_does_not_replace_baseline(self):
         slot = "2026-01-01T09:00Z"
+        preview = self.run_report(dry_run=True, slot=slot)
         first = self.run_report(slot)
         self.assertEqual(first.count("## "), 8)
-        self.assertEqual(first, self.run_report(dry_run=True, slot="2026-01-01T10:00Z").replace(
-            "2026-01-01T10:00Z", slot))
+        self.assertEqual(first, preview)
         after = self.ledger.read_bytes()
         with self.assertRaises(ValueError):
             self.run_report(slot)
@@ -122,6 +123,8 @@ class ReportTest(unittest.TestCase):
         self.data["confirmation"] = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
                                          messageId="final", completedAt=int(report.stamp(self.data["sampledAt"]).timestamp()))
         self.save_grid(72)
+        self.snapshot["as_of"] = "2026-01-01T09:05:00Z"
+        self.write_grid()
         self.data["usage"]["usedPercent"] = 14
         for minutes in (10, 15):
             self.data["sampledAt"] = f"2026-01-01T09:{minutes}:00Z"
@@ -136,6 +139,11 @@ class ReportTest(unittest.TestCase):
         rows = json.loads(self.ledger.read_text())["observations"]
         self.assertEqual([row["delivery"] for row in rows], ["confirmed", "pending_unconfirmed"])
         self.assertEqual(rows[1]["projectDeltaPP"], "2")
+        self.assertEqual(rows[1]["deliveryAttempt"], self.data["deliveryAttempt"])
+        self.assertEqual(len(rows[1]["globalComparison"]["snapshotDigest"]), 64)
+        self.assertIn("Reper nominal 2026-01-01T09:00Z", output)
+        self.assertIn("Impl. · Test · Live", output)
+        self.assertIn("Raport orar estimat 2026-01-01T10:00+00:00", output)
 
     def test_missing_window_and_explicit_reference(self):
         self.data["usage"] = {}
@@ -143,6 +151,94 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Reperul solicitat este indisponibil", output)
         self.assertIn("Codex consumat       indisponibil", output)
         self.assertEqual(output.count("## "), 8)
+
+    def test_slot_and_observation_order(self):
+        slot = "2026-01-01T09:00Z"
+        for identifier in (None, ""):
+            self.data["deliveryAttempt"]["automationId"] = identifier
+            self.ledger.write_text(json.dumps(dict(project="Example project", automationId=identifier,
+                                                   observations=[])), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                self.run_report(slot)
+        self.data["deliveryAttempt"]["automationId"] = "job"
+        self.ledger.write_text('{"project":"Example project","automationId":"job","observations":[],'
+                               '"old":3.141592653589793238}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.run_report("2026-01-01T35:00Z")
+        for sample in ("2026-01-01T08:44:59Z", "2026-01-01T10:00:00Z", "2026-12-31T23:00:00Z"):
+            self.data["sampledAt"] = sample
+            with self.assertRaises(ValueError):
+                self.run_report(slot)
+        self.data["sampledAt"] = "2026-01-01T09:55:00Z"
+        self.run_report(slot)
+        for sample in ("2026-01-01T09:54:59Z", "2026-01-01T09:55:00Z"):
+            self.data["sampledAt"] = sample
+            with self.assertRaises(ValueError):
+                self.run_report("2026-01-01T10:00Z")
+        self.data["sampledAt"] = "2026-01-01T10:00:00Z"
+        self.run_report("2026-01-01T10:00Z")
+        self.assertIn("3.141592653589793238", self.ledger.read_text(encoding="utf-8"))
+
+    def test_confirmation_identity_and_regressed_grid(self):
+        slot = "2026-01-01T09:00Z"
+        self.run_report(slot)
+        before = self.ledger.read_bytes()
+        self.data["sampledAt"] = "2026-01-01T09:15:00Z"
+        self.data["usage"]["usedPercent"] = 14
+        self.save_grid(72)
+        confirmation = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                            messageId="final", completedAt=int(report.stamp(slot).timestamp()) + 30)
+        for change in (dict(threadId="wrong"), dict(turnId="wrong"),
+                       dict(completedAt=confirmation["completedAt"] + 86400)):
+            self.data["confirmation"] = dict(confirmation, **change)
+            with self.assertRaises(ValueError):
+                self.run_report()
+        self.data["confirmation"] = confirmation
+        self.snapshot["as_of"] = "2026-01-01T08:59:45Z"
+        self.write_grid()
+        output = self.run_report()
+        self.assertIn("Randament | indisponibil", output)
+        self.assertIn("Grila nu are o verificare ulterioară", output)
+        self.snapshot["as_of"] = "2025-11-01T00:00:00Z"
+        self.write_grid()
+        output = self.run_report()
+        self.assertIn("Grila este anterioară", output)
+        self.assertIn("Randament | indisponibil", output)
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_reset_change_and_budget_shortfall(self):
+        slot = "2026-01-01T09:00Z"
+        self.run_report(slot)
+        self.data["sampledAt"] = "2026-01-01T09:15:00Z"
+        self.data["usage"]["resetsAt"] += 1
+        self.data["usage"]["usedPercent"] = 89
+        self.data["confirmation"] = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                                          messageId="final", completedAt=int(report.stamp(slot).timestamp()) + 30)
+        output = self.run_report()
+        self.assertIn("Ora resetului viitor s-a modificat", output)
+        self.assertNotIn("Reset între citiri", output)
+        self.assertIn("Ritm recomandat 0 pp/h", output)
+        self.assertIn("Deficit față de rezervă 19 pp", output)
+        self.assertIn("Randament | indisponibil", output)
+
+    def test_no_recycled_delivery_or_unverified_history(self):
+        slot = "2026-01-01T09:00Z"
+        self.run_report(slot)
+        self.data["sampledAt"] = "2026-01-01T10:00:00Z"
+        self.data["confirmation"] = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                                          messageId="first", completedAt=int(report.stamp(slot).timestamp()) + 30)
+        self.data["deliveryAttempt"] = dict(automationId="job", threadId="thread-2", turnId="turn-2")
+        self.run_report("2026-01-01T10:00Z")
+        self.data["sampledAt"] = "2026-01-01T10:15:00Z"
+        self.data["confirmation"].update(slot="2026-01-01T10:00Z", threadId="thread-2", turnId="turn-2",
+                                          completedAt=int(report.stamp("2026-01-01T10:00Z").timestamp()) + 30)
+        with self.assertRaises(ValueError):
+            self.run_report()
+        del self.data["confirmation"]
+        ledger = json.loads(self.ledger.read_text())
+        ledger["observations"][0]["deliveryEvidence"] = {"messageId": "first", "automationId": "job"}
+        self.ledger.write_text(json.dumps(ledger), encoding="utf-8")
+        self.assertIn("Reper nominal indisponibil", self.run_report())
 
     def test_read_only_command_and_template(self):
         data = json.dumps(self.data)
