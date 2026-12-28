@@ -78,6 +78,8 @@ For any current progress report requested on demand, delegate a fresh observatio
 
 In both report types, ask the worker to show whole-project efficiency in section 3 and a conditional final quota and reserve margin in section 7. Use one comparable interval, retain the basis of each new hourly observation, and explain unavailable results. Never extrapolate from a nonpositive rate or missing evidence.
 
+Use one economical reporting worker with minimal context. The worker runs the [offline report generator](scripts/report.py) with one official usage reading and a validated local rubric. Follow the [input contract](references/reporting.md#deterministic-reporting). Avoid full transcripts, permanent reporting threads and duplicate handoff reports. Keep on-demand checks read-only. Verify the installed workflow with fixtures without triggering an automation.
+
 For every workflow change, assign a worker to synchronize the canonical GitHub source and verify session startup against the published revision. Report any gap in propagation.
 
 On meaningful progress, a blocker, or a pause, assign one worker to update the task handoff with timestamp and time zone, assignee, state, revision, result, evidence, dependency, exact condition for resuming, next step, and completion criteria. Preserve decisions and event keys. Respect handoffs another agent has taken over.
