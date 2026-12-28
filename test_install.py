@@ -240,6 +240,31 @@ class ReportTest(unittest.TestCase):
         self.ledger.write_text(json.dumps(ledger), encoding="utf-8")
         self.assertIn("Reper nominal indisponibil", self.run_report())
 
+    def test_stale_snapshot_does_not_become_a_verified_baseline(self):
+        for hour, used in ((9, 10), (10, 15), (11, 17)):
+            slot = f"2026-01-01T{hour:02d}:00Z"
+            self.data["sampledAt"] = slot
+            self.data["usage"]["usedPercent"] = used
+            self.data["deliveryAttempt"] = dict(automationId="job", threadId=f"thread-{hour}", turnId=f"turn-{hour}")
+            if hour > 9:
+                previous = f"2026-01-01T{hour - 1:02d}:00Z"
+                self.data["confirmation"] = dict(
+                    slot=previous, automationId="job", threadId=f"thread-{hour - 1}", turnId=f"turn-{hour - 1}",
+                    messageId=f"message-{hour - 1}", completedAt=int(report.stamp(previous).timestamp()) + 30)
+            if hour == 11:
+                self.save_grid(75)
+                self.snapshot["as_of"] = "2026-01-01T10:58:00Z"
+                self.write_grid()
+            output = self.run_report(slot)
+        rows = json.loads(self.ledger.read_text())["observations"]
+        self.assertEqual([row["globalComparison"]["verified"] for row in rows], [True, False, True])
+        self.assertIn("Δ usage consumat | 2 pp", output)
+        self.assertIn("Randament | indisponibil", output)
+        self.assertIn("Cotă la final indisponibil", output)
+        self.assertIsNone(rows[-1]["projectDeltaPP"])
+        del rows[0]["globalComparison"]["verified"]
+        self.assertFalse(report.prior_sample(rows[0], "Example project").verified)
+
     def test_read_only_command_and_template(self):
         data = json.dumps(self.data)
         before = self.ledger.read_bytes()

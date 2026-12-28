@@ -203,7 +203,8 @@ def prior_sample(row, project):
     except (ValueError, TypeError, OverflowError, OSError):
         used, reset = None, None
     comparison = row.get("globalComparison") or {}
-    verified = comparison.get("method") == "weighted-criteria-v1" and comparison.get("scope") == project
+    verified = (comparison.get("method") == "weighted-criteria-v1" and comparison.get("scope") == project
+                and comparison.get("verified") is True)
     digest = comparison.get("fingerprint") if verified else None
     progress = Fraction(comparison["numerator"]) if digest and comparison.get("denominator") == 100 else None
     return Observation(time, project, digest or "", reset, progress, used,
@@ -388,7 +389,7 @@ def previous_records(ledger, requested, confirmation, time):
 
 def compact_record(slot, sample, grid, reason, previous, attempt):
     result = measure(previous, sample) if previous else Result()
-    comparison = dict(gridId=grid["grid"] if grid else None, scope=sample.project,
+    comparison = dict(gridId=grid["grid"] if grid else None, scope=sample.project, verified=sample.verified,
                       method="weighted-criteria-v1" if grid else None,
                       fingerprint=sample.rubric or None, numerator=str(sample.progress) if grid else None,
                       denominator=100 if grid else None, reason=reason)
