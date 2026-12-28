@@ -408,7 +408,7 @@ class ContinuityTest(unittest.TestCase):
         self.assertEqual(self.task()["decision"], "resume")
         self.assertEqual(self.task("publish")["decision"], "wait")
         self.assertEqual(result["idle"], ["editor"])
-        self.assertEqual(result["supervisor"]["decision"], "watch")
+        self.assertEqual(result["supervisor"]["reason"], "direct-owner")
         self.data["tasks"].reverse()
         self.data["threads"].reverse()
         self.assertEqual(self.check(), result)
@@ -497,7 +497,48 @@ class ContinuityTest(unittest.TestCase):
         self.alt.update(owner="editor", next="")
         self.assertEqual(self.task()["decision"], "repair")
 
+    def test_strict_delivery_types_and_recipients(self):
+        for key in ("example/guide/doc-3/reaDy/editor", "example/guide/doc-3/idle/editor",
+                    "example/guide/doc-3/ready/lead", "example/guide/doc-3/ready/missing",
+                    "example/missing/doc-3/ready/editor", "example/guide/doc-3/wake/editor"):
+            self.data["deliveries"] = {key: "sent"}
+            with self.assertRaises(ValueError):
+                self.check()
+
+    def test_unowned_does_not_bypass_gates(self):
+        self.lead.update(state="idle", send=True, wake=True)
+        self.alt.update(state="paused")
+        self.first["owner"] = ""
+        for state in ("waiting", "blocked", "ready"):
+            self.first.update(state=state, depends=["guide"])
+            result = self.check()
+            self.assertEqual(result["available"], [])
+            self.assertEqual(self.task("publish")["decision"], "wait")
+            self.assertEqual(result["supervisor"]["decision"], "wait")
+        self.first["depends"] = []
+        self.data["held"] = ["release"]
+        self.assertEqual(self.task("publish")["reason"], "resource-occupied")
+        self.data["held"] = []
+        self.first.update(evidence="")
+        self.assertEqual(self.task("publish")["decision"], "repair")
+        self.assertEqual(self.check()["available"], [])
+        self.first.update(evidence="approval L3")
+        self.assertEqual(self.task("publish")["decision"], "assign")
+
+    def test_single_destination_even_with_both_wakes_permitted(self):
+        self.lead.update(state="idle", send=True, wake=True)
+        self.assertEqual(self.task()["decision"], "resume")
+        self.assertEqual(self.check()["supervisor"]["reason"], "direct-owner")
+        for state in ("prepared", "reserved", "sent", "delivered", "accepted", "uncertain", "failed"):
+            self.data["deliveries"] = {"example/guide/doc-3/idle/lead": state}
+            self.assertEqual(self.task()["reason"], "supervisor-notice")
+            self.assertNotEqual(self.check()["supervisor"]["decision"], "alert")
+            self.data["deliveries"] = {"example/guide/doc-3/ready/editor": state}
+            self.assertEqual(self.task()["decision"], "revalidate")
+            self.assertNotEqual(self.check()["supervisor"]["decision"], "alert")
+
     def test_supervisor_notice_deduplication(self):
+        self.worker.update(wake=False)
         self.lead.update(state="idle")
         self.assertEqual(self.check()["supervisor"]["decision"], "escalate")
         self.lead.update(send=True, wake=True)

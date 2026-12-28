@@ -91,8 +91,11 @@ def validate(data):
         parts = key.split("/")
         require(len(parts) == 5 and parts[0] == data["project"] and all(map(identifier, parts))
                 and status in DELIVERIES, "Invalid delivery key or status")
-        if parts[3] == "ready":
-            require(parts[4] != data["supervisor"], "Supervisor cannot receive a worker task")
+        _, task_id, _, outcome, receiver = parts
+        require(task_id in tasks and receiver in people, "Unknown delivery task or recipient")
+        require((outcome == "idle" and receiver == data["supervisor"])
+                or (outcome == "ready" and receiver != data["supervisor"]),
+                "Invalid delivery type or recipient")
     return people, tasks, start, end
 
 
@@ -104,7 +107,7 @@ def stop_reason(person):
     return ""
 
 
-def supervisor_check(data, person, issues, fresh):
+def supervisor_check(data, person, issues, fresh, direct):
     """One notice for the highest-priority unresolved coordination need."""
     state = person["state"]
     key = ""
@@ -117,6 +120,8 @@ def supervisor_check(data, person, issues, fresh):
         decision, reason = "hold", "project-pause" if data["paused"] else stop_reason(person)
     elif state in {"unknown", "notLoaded"}:
         decision, reason = "revalidate", "thread-state"
+    elif direct:
+        decision, reason, key = "wait", "direct-owner", ""
     elif not issues:
         decision, reason = "wait", "no-uncovered-step"
     elif state == "active":
@@ -138,10 +143,12 @@ def plan(data, now):
     fresh = start <= moment(now) < end
     supervisor = data["supervisor"]
     ledger = data["deliveries"]
-    busy, held, pending = set(), set(data["held"]), set()
+    busy, held, pending, notices = set(), set(data["held"]), set(), set()
     done = {t["id"] for t in tasks.values() if t["state"] == "done" and text(t["evidence"])}
     for key, status in ledger.items():
         _, task_id, _, outcome, receiver = key.split("/")
+        if outcome == "idle" and status != "closed":
+            notices.add(task_id)
         if status in IN_FLIGHT and outcome == "ready":
             pending.add(task_id)
             busy.add(receiver)
@@ -161,10 +168,8 @@ def plan(data, now):
             return "hold", "project-pause" if data["paused"] else "task-pause"
         if not task["authorized"]:
             return "hold", "not-authorized"
-        if not owner:
-            return "assign", "missing-owner"
-        worker = people[owner]
-        if stop_reason(worker):
+        worker = people.get(owner)
+        if worker and stop_reason(worker):
             return "hold", stop_reason(worker)
         if not all(text(task[p]) for p in ("next", "doneWhen", "evidence")):
             return "repair", "incomplete-handoff"
@@ -174,12 +179,14 @@ def plan(data, now):
             if task["depends"] and all(dep in done for dep in task["depends"]):
                 return "revalidate", "check-release-condition"
             return "wait", "dependency"
-        if worker["state"] in {"unknown", "notLoaded"}:
-            return "revalidate", "thread-state"
         if state == "running":
+            if not worker:
+                return "repair", "running-without-owner"
             return ("watch", "active") if worker["state"] == "active" else ("revalidate", "running-but-idle")
         if any(dep not in done for dep in task["depends"]):
             return "wait", "dependency"
+        if task["id"] in notices:
+            return "revalidate", "supervisor-notice"
         if key in ledger:
             previous = ledger[key]
             if previous == "closed":
@@ -189,10 +196,14 @@ def plan(data, now):
             return "revalidate", previous
         if task["id"] in pending:
             return "revalidate", "previous-assignment"
-        if owner in busy:
-            return "wait", "owner-occupied"
         if resource and resource in held:
             return "wait", "resource-occupied"
+        if not worker:
+            return "assign", "missing-owner"
+        if owner in busy:
+            return "wait", "owner-occupied"
+        if worker["state"] in {"unknown", "notLoaded"}:
+            return "revalidate", "thread-state"
         if worker["state"] == "active":
             return "continue", "active-owner"
         if not worker["send"] or not worker["wake"]:
@@ -211,15 +222,16 @@ def plan(data, now):
         if decision in {"resume", "continue", "escalate", "assign"}:
             available.append(task["id"])
         if (decision in {"resume", "escalate", "assign", "repair"}
-                or (decision == "revalidate" and reason != "observation")):
+                or (decision == "revalidate" and reason not in {"observation", "previous-assignment", *DELIVERIES})):
             issues.append(task)
         results.append(dict(id=task["id"], owner=owner, state=task["state"], key=key,
                             decision=decision, reason=reason))
+    direct = any(t["decision"] == "resume" for t in results)
     return dict(v=1, project=data["project"], observed=data["observed"], fresh=fresh,
                 progress=dict(done=len(done), total=len(tasks)), available=available,
                 idle=sorted(p["id"] for p in people.values() if p["id"] != supervisor
                             and p["state"] == "idle" and not stop_reason(p)),
-                supervisor=supervisor_check(data, people[supervisor], issues, fresh), tasks=results)
+                supervisor=supervisor_check(data, people[supervisor], issues, fresh, direct), tasks=results)
 
 
 def main():
