@@ -18,14 +18,14 @@ the existing evidence and report ownership, progress, and the first blocker.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.5.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.6.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
 On Windows, you can use `py -3` in place of `python3`. The installer copies only the five skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.5.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.5.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.5.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.6.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.6.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.6.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
@@ -46,6 +46,8 @@ The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look t
 
 ## Hourly reports and cleanup
 
+For a current report on demand, including a 10- or 15-minute check, request a fresh observation in the conversation. Use the same eight sections and bars as the hourly report. Compare actual observation times with the last valid completed automatic hourly report unless the owner specifies another interval. Show elapsed time and resets separately. Leave the hourly baseline, register, schedule, archival and notifications untouched. See [on-demand reports](skills/project-supervisor/references/reporting.md#on-demand-reports).
+
 Only with owner authorization, assign a worker to check for an existing report job. Reuse one independent local job at minute 00 of every hour, with a fresh thread per run and normal notifications even without progress. The [reporting guide](skills/project-supervisor/references/reporting.md) specifies eight sections, percentage bars, changes, evidence, budget projections and scenarios. With separate permission, archive only earlier completed reports from that same automation. Preserve the latest report, active and human conversations. Publish even when archival fails.
 
 ## Workflow changes
@@ -62,12 +64,12 @@ For example, with eight peers the new thread needs 16 directional checks. If all
 
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.5.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.6.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.5.0
+git switch --detach v1.6.0
 python3 install.py --update
 ```
 
