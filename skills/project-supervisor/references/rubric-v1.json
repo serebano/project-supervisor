@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "rubric_id": "project-v1",
+  "project": "Example project",
+  "components": [
+    {"id": "component-01", "name": "Application", "weight": 5},
+    {"id": "component-02", "name": "Interface", "weight": 5},
+    {"id": "component-03", "name": "Identity", "weight": 5},
+    {"id": "component-04", "name": "Project lifecycle", "weight": 5},
+    {"id": "component-05", "name": "Framework support", "weight": 5},
+    {"id": "component-06", "name": "Providers", "weight": 5},
+    {"id": "component-07", "name": "Addressing", "weight": 5},
+    {"id": "component-08", "name": "Deployment", "weight": 5},
+    {"id": "component-09", "name": "Accounts", "weight": 5},
+    {"id": "component-10", "name": "Management", "weight": 5},
+    {"id": "component-11", "name": "Processing", "weight": 5},
+    {"id": "component-12", "name": "Automation", "weight": 5},
+    {"id": "component-13", "name": "Analytics", "weight": 5},
+    {"id": "component-14", "name": "Infrastructure", "weight": 5},
+    {"id": "component-15", "name": "Editing", "weight": 5},
+    {"id": "component-16", "name": "Prototyping", "weight": 5},
+    {"id": "component-17", "name": "Performance", "weight": 5},
+    {"id": "component-18", "name": "Command line", "weight": 5},
+    {"id": "component-19", "name": "Channel parity", "weight": 5},
+    {"id": "component-20", "name": "Migration", "weight": 5}
+  ],
+  "criteria_per_component": [
+    {"id": "1", "stage": "implementation", "points": 1, "criterion": "Implement the primary user action for this component."},
+    {"id": "2", "stage": "implementation", "points": 1, "criterion": "Integrate the action with its required dependencies."},
+    {"id": "3", "stage": "test", "points": 1, "criterion": "Verify the expected outcome on the tested revision."},
+    {"id": "4", "stage": "test", "points": 1, "criterion": "Verify a distinct failure or recovery case."},
+    {"id": "5", "stage": "live", "points": 1, "criterion": "Verify the delivered behavior in the target environment."}
+  ]
+}

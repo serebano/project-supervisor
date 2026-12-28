@@ -19,6 +19,11 @@ baseline, record, schedule, archival and notifications untouched.
 In both formats, report comparable whole-project progress per Codex point in section 3.
 In section 7, project the final quota and margin above 30 points only for a positive
 measured rate, assuming no future reset. Explain missing evidence without inventing gains.
+Use one economical reporting worker, a single official usage reading and the installed
+scripts/report.py with the local rubric. Avoid full histories, repeated work and duplicate
+reports. Verify the workflow with fixtures without starting any automation.
+Keep the local rubric current through evidence-backed handoffs. Freeze its definition
+and start a new comparison baseline when the definition changes.
 For every workflow change, delegate synchronization with the canonical GitHub source
 and verification of session startup against the published revision.
 ```

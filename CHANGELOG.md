@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0
+
+- Add an offline Python report generator for hourly and on-demand work, with exact scoring, eight sections and time-window checks.
+- Publish a generic twenty-component rubric template and freeze the scoring definition independently of changing evidence.
+- Validate local proof references, fail closed on incomplete snapshots and preserve distinct hourly and read-only workflows.
+- Keep the authorized reporting worker's input small and use one official usage reading per observation. Test without starting automations.
+
 ## 1.7.0
 
 - Report measured global progress per Codex point in section 3 of hourly and on-demand reports. Show final quota, reserve margin and deficit in section 7 only with positive comparable efficiency.

@@ -2,6 +2,32 @@
 
 These instructions are for the assigned reporting worker. The supervisor delegates all reading, measurement, verification, calculations, and record updates, including scheduled and fallback checks. The worker returns the evidence and proposed report. The supervisor evaluates the returned evidence and communicates the result. If no worker is available, the supervisor reports the blocker without executing the check.
 
+## Deterministic reporting
+
+Use one economical worker and the same [offline generator](../scripts/report.py) for both formats. No model performs arithmetic. Read only the current local rubric, evidence, ledger and latest relevant delivery metadata. Do not replay whole transcripts, wake peers, start permanent threads or copy the full report into a handoff. A scheduled worker acts directly. The supervisor delegates on-demand work and returns the generated report in the requesting conversation.
+
+**Rubric.** The [generic template](rubric-v1.json) has twenty components of five points each. Expand the five criteria per component with stable unique IDs and concrete acceptance conditions. The template is not evidence. Use the owner's actual scope and weights. Keep the available public definition separate from the private snapshot. The snapshot is JSON with these fields:
+
+- `schema_version` (1), `rubric_id`, `project`, `as_of` (ISO 8601 with offset), `components`.
+- Each component has `id`, `name`, `weight` and `criteria`. Each criterion has `id`, `stage` (implementation, test or live), `points`, `criterion`, `met` (boolean), `evidence` and `gap`. Positive points sum exactly to the component weight. Weights sum to 100. An unmet criterion needs a gap. A met criterion needs evidence.
+- Evidence entries have `path` relative to the snapshot, `revision` and `locator` (L1 or L1-L2). Check the cited evidence actually establishes the result and revision before marking a criterion met. The script checks file scope and nonempty line ranges, not the meaning of a claim. Never include secrets or personal details.
+
+Freeze the scoring definition. The fingerprint includes the project, rubric ID, component and criterion identities, descriptions, stages and weights. Evidence, timestamps and status may evolve. A scoring change requires a new rubric version and a new baseline. The script rejects invalid snapshots and never compares scores across different fingerprints. Missing proof makes the global score unavailable. Do not infer missing history.
+
+**Maintain the snapshot.** On each relevant handoff, the designated rubric owner checks only affected criteria against the new revision and evidence. Record each changed status, supporting locator and remaining gap, including regressions. Advance `as_of` only after reviewing the changes. Validate the candidate with `--check`, compare its fingerprint with the frozen definition, then replace the snapshot atomically. Preserve the previous snapshot if validation fails. A reporting worker uses the latest validated file and states the cutoff. If a newer handoff is missing from the snapshot, flag the gap and the last documented score rather than claiming a fresh measurement. Never change progress on the basis of a message alone.
+
+**Run.** Use `python3 -B scripts/report.py --root REPORTS --rubric SNAPSHOT --check` to verify a snapshot without sampling usage. For a report, supply `--ledger LEDGER` instead of `--check`. Use a local JSON ledger with `project`, `automationId` and `observations`. Before sampling, check the current scheduled key for duplicates. Read the official 10,080-minute usage window once. Pass JSON on standard input:
+
+```json
+{"sampledAt":"2026-01-01T09:00:00+00:00","usage":{"windowDurationMins":10080,"usedPercent":10,"resetsAt":1767744000},"results":[],"versions":{},"priorities":[],"next":"Next milestone"}
+```
+
+Use actual observations. `resetsAt` is a Unix timestamp in seconds. Pass `usage: {}` if the window is unavailable. Only if independently verified, include `confirmation` for the latest pending report with `slot`, `automationId`, `threadId`, `turnId`, `messageId` and `completedAt` (Unix seconds). Inspect just the relevant official run and final message. A confirmation is not an assumption of owner receipt.
+
+For hourly execution only, add `--slot YYYY-MM-DDTHH:00Z --automation-id JOB` and a `deliveryAttempt` object with the current official `automationId`, `threadId` and `turnId`. The script checks identity and uniqueness and appends one compact observation under a lock. A confirmed prior delivery can be reconciled in that transaction. The new record stays pending until delivery evidence exists. For on-demand work omit both arguments. Use `--baseline ID` only for an expressly requested prior observation. Without a slot, the ledger is read-only even with a supplied confirmation. `--dry-run` simulates an hourly run without writing. Verify both modes with temporary data and no live automations. If the script cannot complete, still deliver all eight sections with unavailable fields and the concrete blocker.
+
+The scheduled key identifies the intended hour. A sample may arrive up to 15 minutes early or less than 60 minutes late. This local validation tolerance is not a guarantee of scheduler precision. Reject a sample that does not strictly follow the last stored observation. Match delivery evidence to the original thread and turn where recorded, reject reused final message IDs and require completion between the prior observation and the current sample. Reject an older snapshot of the same scoring definition. Store both the scoring fingerprint and snapshot digest. A score can be displayed with its original date, but comparison requires a rubric verified after the prior reading. A change in a future reset timestamp makes usage incomparable and does not prove a reset. When below reserve, show the shortfall and a zero recommended spending rate. Provide `owner` for the next action when known.
+
 ## On-demand reports
 
 Whenever the owner asks for a current progress report, including 10 or 15 minutes after the last report, the supervisor delegates a fresh observation. The worker reads the existing evidence and samples actual usage once for this request. Return the report in the requesting conversation using the [same eight sections and bars](#eight-sections-in-order) as the hourly report. Deliver all eight sections even when progress is zero or data is unavailable.

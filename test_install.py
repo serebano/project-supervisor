@@ -1,5 +1,6 @@
 """Exercise the installer only in disposable home directories."""
 import os
+import json
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
@@ -15,6 +16,264 @@ import install
 
 sys.path.insert(0, str(install.SOURCE / "scripts"))
 from progress import Observation, Result, measure
+import report
+
+
+class ReportTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.grid = self.root / "grid.json"
+        self.ledger = self.root / "hourly.json"
+        self.ledger.write_text(json.dumps(dict(project="Example project", automationId="job",
+                                               observations=[])), encoding="utf-8")
+        (self.root / "proof.md").write_text("Verified behavior\nSecond observation\n", encoding="utf-8")
+        self.template = json.loads((install.SOURCE / "references/rubric-v1.json").read_text(encoding="utf-8"))
+        self.data = dict(sampledAt="2026-01-01T09:00:00+00:00",
+                         deliveryAttempt=dict(automationId="job", threadId="thread", turnId="turn"),
+                         usage=dict(windowDurationMins=10080, usedPercent=10,
+                                    resetsAt=int(datetime(2026, 1, 7, tzinfo=timezone.utc).timestamp())))
+        self.save_grid()
+
+    def save_grid(self, count=70):
+        components = []
+        for component in self.template["components"]:
+            rules = []
+            for item in self.template["criteria_per_component"]:
+                met = count > 0
+                count -= 1
+                proof = dict(path="proof.md", revision="revision", locator="L1-L2")
+                rules.append(dict(item, id=component["id"] + "-" + item["id"], met=met,
+                                  evidence=[proof] if met else [], gap="" if met else "Pending"))
+            components.append(dict(component, criteria=rules))
+        self.snapshot = dict(schema_version=1, rubric_id="example-v1", project="Example project",
+                             as_of="2026-01-01T08:59:00Z", components=components)
+        self.write_grid()
+
+    def write_grid(self):
+        self.grid.write_text(json.dumps(self.snapshot), encoding="utf-8")
+
+    def run_report(self, slot=None, baseline=None, dry_run=False):
+        args = report.argparse.Namespace(root=self.root, ledger=self.ledger, rubric=self.grid,
+                                         slot=slot, baseline=baseline, dry_run=dry_run, automation_id="job")
+        return report.run(args, self.data)
+
+    def test_frozen_weights_and_evidence(self):
+        before = report.evaluate(self.grid, self.root)
+        self.assertEqual((before["score"], before["criteria"], before["files"]), (70, 100, 1))
+        self.save_grid(72)
+        after = report.evaluate(self.grid, self.root)
+        self.assertEqual(after["digest"], before["digest"])
+        self.assertEqual(after["score"], 72)
+        self.snapshot["components"][0]["criteria"][0]["criterion"] = "Changed scope"
+        self.write_grid()
+        self.assertNotEqual(report.evaluate(self.grid, self.root)["digest"], before["digest"])
+
+    def test_fail_closed_on_incomplete_or_unsafe_evidence(self):
+        for key, value in (("path", "../other"), ("path", "/outside"), ("locator", "L99"),
+                           ("locator", "L2-L1"), ("revision", "")):
+            self.save_grid()
+            self.snapshot["components"][0]["criteria"][0]["evidence"][0][key] = value
+            self.write_grid()
+            with self.assertRaises(ValueError):
+                report.evaluate(self.grid, self.root)
+        self.save_grid()
+        self.snapshot["components"][0]["criteria"][0]["evidence"] = []
+        self.write_grid()
+        output = self.run_report()
+        self.assertIn("Grila nu a putut fi verificată", output)
+        self.assertIn("Proiect finalizat    indisponibil", output)
+        self.assertEqual(output.count("## "), 8)
+
+    def test_invalid_weight_duplicates_and_type(self):
+        for key, value in (("weight", 4), ("weight", True), ("id", "component-02")):
+            self.save_grid()
+            self.snapshot["components"][0][key] = value
+            self.write_grid()
+            with self.assertRaises(ValueError):
+                report.evaluate(self.grid, self.root)
+        self.save_grid()
+        self.snapshot["components"][0]["criteria"][0]["met"] = 1
+        self.write_grid()
+        with self.assertRaises(ValueError):
+            report.evaluate(self.grid, self.root)
+        with self.assertRaises(ValueError):
+            report.parse_json('{"id": 1, "id": 2}')
+
+    def test_fractional_scoring_and_display(self):
+        rules = self.snapshot["components"][0]["criteria"]
+        rules[0]["points"], rules[1]["points"] = 0.1, 1.9
+        rules[1].update(met=False, evidence=[], gap="Pending")
+        self.write_grid()
+        self.assertEqual(report.evaluate(self.grid, self.root)["score"], Fraction(681, 10))
+        self.assertEqual(len(report.bar(Fraction(681, 10))), 20)
+        self.assertEqual(report.fmt(Fraction(681, 10)), "68,1")
+
+    def test_hourly_then_demand_does_not_replace_baseline(self):
+        slot = "2026-01-01T09:00Z"
+        preview = self.run_report(dry_run=True, slot=slot)
+        first = self.run_report(slot)
+        self.assertEqual(first.count("## "), 8)
+        self.assertEqual(first, preview)
+        after = self.ledger.read_bytes()
+        with self.assertRaises(ValueError):
+            self.run_report(slot)
+        self.assertEqual(self.ledger.read_bytes(), after)
+        self.data["confirmation"] = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                                         messageId="final", completedAt=int(report.stamp(self.data["sampledAt"]).timestamp()))
+        self.save_grid(72)
+        self.snapshot["as_of"] = "2026-01-01T09:05:00Z"
+        self.write_grid()
+        self.data["usage"]["usedPercent"] = 14
+        for minutes in (10, 15):
+            self.data["sampledAt"] = f"2026-01-01T09:{minutes}:00Z"
+            output = self.run_report()
+            self.assertIn("Randament | 0,5 pp/pp", output)
+            self.assertIn("Cotă la final 30 pp", output)
+            self.assertIn(f"{minutes * 60} s", output)
+            self.assertEqual(output.count("## "), 8)
+            self.assertEqual(self.ledger.read_bytes(), after)
+        self.data["sampledAt"] = "2026-01-01T10:00:00Z"
+        self.run_report("2026-01-01T10:00Z")
+        rows = json.loads(self.ledger.read_text())["observations"]
+        self.assertEqual([row["delivery"] for row in rows], ["confirmed", "pending_unconfirmed"])
+        self.assertEqual(rows[1]["projectDeltaPP"], "2")
+        self.assertEqual(rows[1]["deliveryAttempt"], self.data["deliveryAttempt"])
+        self.assertEqual(len(rows[1]["globalComparison"]["snapshotDigest"]), 64)
+        self.assertIn("Reper nominal 2026-01-01T09:00Z", output)
+        self.assertIn("Impl. · Test · Live", output)
+        self.assertIn("Raport orar estimat 2026-01-01T10:00+00:00", output)
+
+    def test_missing_window_and_explicit_reference(self):
+        self.data["usage"] = {}
+        output = self.run_report(baseline="missing")
+        self.assertIn("Reperul solicitat este indisponibil", output)
+        self.assertIn("Codex consumat       indisponibil", output)
+        self.assertEqual(output.count("## "), 8)
+
+    def test_slot_and_observation_order(self):
+        slot = "2026-01-01T09:00Z"
+        for identifier in (None, ""):
+            self.data["deliveryAttempt"]["automationId"] = identifier
+            self.ledger.write_text(json.dumps(dict(project="Example project", automationId=identifier,
+                                                   observations=[])), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                self.run_report(slot)
+        self.data["deliveryAttempt"]["automationId"] = "job"
+        self.ledger.write_text('{"project":"Example project","automationId":"job","observations":[],'
+                               '"old":3.141592653589793238}', encoding="utf-8")
+        with self.assertRaises(ValueError):
+            self.run_report("2026-01-01T35:00Z")
+        for sample in ("2026-01-01T08:44:59Z", "2026-01-01T10:00:00Z", "2026-12-31T23:00:00Z"):
+            self.data["sampledAt"] = sample
+            with self.assertRaises(ValueError):
+                self.run_report(slot)
+        self.data["sampledAt"] = "2026-01-01T09:55:00Z"
+        self.run_report(slot)
+        for sample in ("2026-01-01T09:54:59Z", "2026-01-01T09:55:00Z"):
+            self.data["sampledAt"] = sample
+            with self.assertRaises(ValueError):
+                self.run_report("2026-01-01T10:00Z")
+        self.data["sampledAt"] = "2026-01-01T10:00:00Z"
+        self.run_report("2026-01-01T10:00Z")
+        self.assertIn("3.141592653589793238", self.ledger.read_text(encoding="utf-8"))
+
+    def test_confirmation_identity_and_regressed_grid(self):
+        slot = "2026-01-01T09:00Z"
+        self.run_report(slot)
+        before = self.ledger.read_bytes()
+        self.data["sampledAt"] = "2026-01-01T09:15:00Z"
+        self.data["usage"]["usedPercent"] = 14
+        self.save_grid(72)
+        confirmation = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                            messageId="final", completedAt=int(report.stamp(slot).timestamp()) + 30)
+        for change in (dict(threadId="wrong"), dict(turnId="wrong"),
+                       dict(completedAt=confirmation["completedAt"] + 86400)):
+            self.data["confirmation"] = dict(confirmation, **change)
+            with self.assertRaises(ValueError):
+                self.run_report()
+        self.data["confirmation"] = confirmation
+        self.snapshot["as_of"] = "2026-01-01T08:59:45Z"
+        self.write_grid()
+        output = self.run_report()
+        self.assertIn("Randament | indisponibil", output)
+        self.assertIn("Grila nu are o verificare ulterioară", output)
+        self.snapshot["as_of"] = "2025-11-01T00:00:00Z"
+        self.write_grid()
+        output = self.run_report()
+        self.assertIn("Grila este anterioară", output)
+        self.assertIn("Randament | indisponibil", output)
+        self.assertEqual(self.ledger.read_bytes(), before)
+
+    def test_reset_change_and_budget_shortfall(self):
+        slot = "2026-01-01T09:00Z"
+        self.run_report(slot)
+        self.data["sampledAt"] = "2026-01-01T09:15:00Z"
+        self.data["usage"]["resetsAt"] += 1
+        self.data["usage"]["usedPercent"] = 89
+        self.data["confirmation"] = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                                          messageId="final", completedAt=int(report.stamp(slot).timestamp()) + 30)
+        output = self.run_report()
+        self.assertIn("Ora resetului viitor s-a modificat", output)
+        self.assertNotIn("Reset între citiri", output)
+        self.assertIn("Ritm recomandat 0 pp/h", output)
+        self.assertIn("Deficit față de rezervă 19 pp", output)
+        self.assertIn("Randament | indisponibil", output)
+
+    def test_no_recycled_delivery_or_unverified_history(self):
+        slot = "2026-01-01T09:00Z"
+        self.run_report(slot)
+        self.data["sampledAt"] = "2026-01-01T10:00:00Z"
+        self.data["confirmation"] = dict(slot=slot, automationId="job", threadId="thread", turnId="turn",
+                                          messageId="first", completedAt=int(report.stamp(slot).timestamp()) + 30)
+        self.data["deliveryAttempt"] = dict(automationId="job", threadId="thread-2", turnId="turn-2")
+        self.run_report("2026-01-01T10:00Z")
+        self.data["sampledAt"] = "2026-01-01T10:15:00Z"
+        self.data["confirmation"].update(slot="2026-01-01T10:00Z", threadId="thread-2", turnId="turn-2",
+                                          completedAt=int(report.stamp("2026-01-01T10:00Z").timestamp()) + 30)
+        with self.assertRaises(ValueError):
+            self.run_report()
+        del self.data["confirmation"]
+        ledger = json.loads(self.ledger.read_text())
+        ledger["observations"][0]["deliveryEvidence"] = {"messageId": "first", "automationId": "job"}
+        self.ledger.write_text(json.dumps(ledger), encoding="utf-8")
+        self.assertIn("Reper nominal indisponibil", self.run_report())
+
+    def test_stale_snapshot_does_not_become_a_verified_baseline(self):
+        for hour, used in ((9, 10), (10, 15), (11, 17)):
+            slot = f"2026-01-01T{hour:02d}:00Z"
+            self.data["sampledAt"] = slot
+            self.data["usage"]["usedPercent"] = used
+            self.data["deliveryAttempt"] = dict(automationId="job", threadId=f"thread-{hour}", turnId=f"turn-{hour}")
+            if hour > 9:
+                previous = f"2026-01-01T{hour - 1:02d}:00Z"
+                self.data["confirmation"] = dict(
+                    slot=previous, automationId="job", threadId=f"thread-{hour - 1}", turnId=f"turn-{hour - 1}",
+                    messageId=f"message-{hour - 1}", completedAt=int(report.stamp(previous).timestamp()) + 30)
+            if hour == 11:
+                self.save_grid(75)
+                self.snapshot["as_of"] = "2026-01-01T10:58:00Z"
+                self.write_grid()
+            output = self.run_report(slot)
+        rows = json.loads(self.ledger.read_text())["observations"]
+        self.assertEqual([row["globalComparison"]["verified"] for row in rows], [True, False, True])
+        self.assertIn("Δ usage consumat | 2 pp", output)
+        self.assertIn("Randament | indisponibil", output)
+        self.assertIn("Cotă la final indisponibil", output)
+        self.assertIsNone(rows[-1]["projectDeltaPP"])
+        del rows[0]["globalComparison"]["verified"]
+        self.assertFalse(report.prior_sample(rows[0], "Example project").verified)
+
+    def test_read_only_command_and_template(self):
+        data = json.dumps(self.data)
+        before = self.ledger.read_bytes()
+        command = [sys.executable, "-B", str(install.SOURCE / "scripts/report.py"), "--root", str(self.root),
+                   "--rubric", str(self.grid), "--ledger", str(self.ledger)]
+        result = subprocess.run(command, input=data, capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout, self.run_report())
+        self.assertEqual(self.ledger.read_bytes(), before)
+        self.assertFalse(self.ledger.with_suffix(".lock").exists())
 
 
 class ProgressTest(unittest.TestCase):
@@ -144,7 +403,7 @@ class InstallTest(unittest.TestCase):
     def test_copy_and_update(self):
         self.run_install("--update", success=False)
         self.run_install()
-        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 6)
+        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 8)
         original = (self.source / "skills" / "project-supervisor" / "SKILL.md").read_bytes()
         self.assertEqual(self.entry.read_bytes(), original)
         self.run_install("--update")
@@ -263,8 +522,8 @@ class InstallTest(unittest.TestCase):
         self.assertIn(f"git clone --branch v{version}", readme)
         self.assertIn(f"git switch --detach v{version}", readme)
         self.assertIn("python3 install.py --update", readme)
-        self.assertIn("six skill files", readme)
-        self.assertEqual(len(install.FILES), 6)
+        self.assertIn("eight skill files", readme)
+        self.assertEqual(len(install.FILES), 8)
         for asset in ("project-supervisor.zip", "SHA256SUMS"):
             self.assertIn(f"/releases/download/v{version}/{asset}", readme)
         self.assertEqual(set(install.FILES), {
