@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Require inert handoffs and document safe, literal Markdown writing. Bundle a writer that accepts data on standard input without shell evaluation.
+- Require demonstrated runtime isolation and a current exclusive slot before every QA launch. Preserve pauses and user resources.
+- Test a harmless canary, literal round trips, path boundaries and installed startup rules in disposable directories.
+
 ## 1.8.0
 
 - Add an offline Python report generator for hourly and on-demand work, with exact scoring, eight sections and time-window checks.

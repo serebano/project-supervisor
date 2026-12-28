@@ -64,6 +64,8 @@ Only when the owner explicitly requests a communication test, delegate the autho
 
 ## Protect shared work
 
+Require workers to keep every handoff, including Markdown, inert without shell evaluation. Before each QA launch, require demonstrated isolation and a verified exclusive slot. If either is missing or a pause applies, block the launch. Follow the [safe handoff and QA guide](references/safe-handoffs.md).
+
 Require workers to respect branch ownership, machine limits, queues, and local rules. They isolate changes and tests, close only resources they own, and verify cleanup. Before any push, rerun, or release, workers check the exact revision, code provenance, CI routing, matrices, reusable workflows, and effective triggers. Prefer verified self-hosted runners. Avoid hosted charges and automatic fallback to paid execution. Keep unapproved external code off private infrastructure. Leave budgets, alerts, and permissions unchanged unless authorized.
 
 Delegate releases within the approved scope and in queue order, with all required checks passing on the exact revision being shipped. Require the worker to verify the artifact and public result. When data, costs, access, or conflicting instructions create risk, pause only the affected step. Escalate with evidence, impact, a recommendation, and the decision needed. Assign independent work within scope.

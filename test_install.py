@@ -403,7 +403,7 @@ class InstallTest(unittest.TestCase):
     def test_copy_and_update(self):
         self.run_install("--update", success=False)
         self.run_install()
-        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 8)
+        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 10)
         original = (self.source / "skills" / "project-supervisor" / "SKILL.md").read_bytes()
         self.assertEqual(self.entry.read_bytes(), original)
         self.run_install("--update")
@@ -417,6 +417,68 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.entry.read_bytes(), original)
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [edited])
         self.assertFalse(self.profile.exists())
+
+    def test_handoff_writer_keeps_markdown_inert(self):
+        self.run_install()
+        target = self.home / "handoff.md"
+        target.write_bytes(b"Existing block\n")
+        payload = (
+            "## Test • café\n"
+            "`printf canary > canary-backticks`\n"
+            "$(printf canary > canary-dollar)\n"
+            "${HOME} • * • ' • \" • \\ • > canary-redirection\n"
+            "```text\n/path/to/a/test-copy\n```\n"
+        ).encode("utf-8")
+        command = [sys.executable, "-B", str(self.skill / "scripts/handoff.py"),
+                   "--root", str(self.home), "--path", target.name]
+        result = subprocess.run(command, input=payload, cwd=self.home, shell=False, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(target.read_bytes(), b"Existing block\n" + payload)
+        self.assertFalse(list(self.home.glob("canary-*")))
+
+    def test_handoff_writer_rejects_invalid_inputs(self):
+        self.run_install()
+        command = [sys.executable, "-B", str(self.skill / "scripts/handoff.py"), "--root", str(self.home)]
+        for name, data in (("../escape.md", b"test"), (str(self.home / "absolute.md"), b"test"),
+                           ("note.txt", b"test"), ("note.md", b"\x00"), ("note.md", b"\xff")):
+            result = subprocess.run(command + ["--path", name], input=data, cwd=self.home,
+                                    shell=False, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.home / "note.md").exists())
+
+    def test_inert_handoffs_and_qa_gates_are_installed(self):
+        self.run_install()
+        guide = (self.skill / "references/safe-handoffs.md").read_text(encoding="utf-8")
+        for requirement in ("Never evaluate it in a shell", "unquoted heredoc",
+                            "shell=False", "harmless canaries", "byte equality",
+                            "Demonstrated isolation", "Current exclusive slot",
+                            "Never launch to discover whether isolation works",
+                            "Both gates are necessary", "A slot never overrides a stop",
+                            "check ownership immediately before every subsequent launch",
+                            "close only the worker's own test copies"):
+            self.assertIn(requirement, guide)
+        for path in (self.entry, self.skill / "references/bootstrap.md", self.source / "README.md"):
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("without shell evaluation", text)
+            self.assertIn("demonstrated isolation", text)
+            self.assertIn("exclusive slot", text)
+            self.assertIn("references/safe-handoffs.md", text)
+
+    @unittest.skipUnless(os.name == "posix", "Requires POSIX links")
+    def test_handoff_writer_rejects_linked_destinations(self):
+        self.run_install()
+        root = self.home / "notes"
+        root.mkdir()
+        other = self.home / "other.md"
+        other.write_bytes(b"Keep")
+        (root / "symbolic.md").symlink_to(other)
+        os.link(other, root / "hard.md")
+        for name in ("symbolic.md", "hard.md"):
+            command = [sys.executable, "-B", str(self.skill / "scripts/handoff.py"),
+                       "--root", str(root), "--path", name]
+            result = subprocess.run(command, input=b"New", shell=False, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(other.read_bytes(), b"Keep")
 
     def test_optional_startup_and_workflow_sync(self):
         self.profile.mkdir()
@@ -522,8 +584,8 @@ class InstallTest(unittest.TestCase):
         self.assertIn(f"git clone --branch v{version}", readme)
         self.assertIn(f"git switch --detach v{version}", readme)
         self.assertIn("python3 install.py --update", readme)
-        self.assertIn("eight skill files", readme)
-        self.assertEqual(len(install.FILES), 8)
+        self.assertIn("ten skill files", readme)
+        self.assertEqual(len(install.FILES), 10)
         for asset in ("project-supervisor.zip", "SHA256SUMS"):
             self.assertIn(f"/releases/download/v{version}/{asset}", readme)
         self.assertEqual(set(install.FILES), {

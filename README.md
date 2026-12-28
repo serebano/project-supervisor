@@ -18,14 +18,14 @@ the existing evidence and report ownership, progress, and the first blocker.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.8.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.9.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
-On Windows, you can use `py -3` in place of `python3`. The installer copies only the eight skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
+On Windows, you can use `py -3` in place of `python3`. The installer copies only the ten skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.8.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.8.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.8.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.9.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.9.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.9.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
@@ -58,6 +58,10 @@ Use one economical worker and the [offline report generator](skills/project-supe
 
 The worker uses a single official usage sample and only the relevant delivery metadata. An on-demand run is read-only. Validate the installation with disposable fixtures and `python3 test_install.py`. These tests create no schedules or messages.
 
+## Safe handoffs and QA
+
+Use the [safe handoff and QA guide](skills/project-supervisor/references/safe-handoffs.md). Write Markdown as inert data without shell evaluation, using a direct file tool or the [literal append helper](skills/project-supervisor/scripts/handoff.py). Test with harmless canaries in disposable directories. Block each QA launch until the assigned worker verifies demonstrated isolation and the exclusive slot. Respect pauses and preserve the owner's running applications.
+
 ## Workflow changes
 
 For every workflow change, delegate synchronization with the canonical GitHub source and verification of session startup against the published revision. Follow the [startup and synchronization guide](skills/project-supervisor/references/bootstrap.md). Keep private and machine-specific data out of the repository. Record unresolved publication, installation or startup checks separately.
@@ -72,12 +76,12 @@ For example, with eight peers the new thread needs 16 directional checks. If all
 
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.8.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.9.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.8.0
+git switch --detach v1.9.0
 python3 install.py --update
 ```
 
