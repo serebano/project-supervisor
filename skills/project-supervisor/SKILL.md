@@ -76,6 +76,8 @@ For authorized hourly reporting, assign one worker to maintain one independent l
 
 For any current progress report requested on demand, delegate a fresh observation and return the same eight sections and bars in the requesting conversation. Use the last valid completed automatic hourly report as the baseline unless the owner specifies another interval. Keep on-demand reports separate from the hourly record and automation. Follow the [on-demand rules](references/reporting.md#on-demand-reports).
 
+In both report types, ask the worker to show whole-project efficiency in section 3 and a conditional final quota and reserve margin in section 7. Use one comparable interval, retain the basis of each new hourly observation, and explain unavailable results. Never extrapolate from a nonpositive rate or missing evidence.
+
 For every workflow change, assign a worker to synchronize the canonical GitHub source and verify session startup against the published revision. Report any gap in propagation.
 
 On meaningful progress, a blocker, or a pause, assign one worker to update the task handoff with timestamp and time zone, assignee, state, revision, result, evidence, dependency, exact condition for resuming, next step, and completion criteria. Preserve decisions and event keys. Respect handoffs another agent has taken over.

@@ -16,6 +16,9 @@ For on-demand progress reports, delegate a fresh observation and return the same
 sections and bars in the requesting conversation. Compare with the last valid completed
 automatic hourly report unless the owner specifies another interval. Leave the hourly
 baseline, record, schedule, archival and notifications untouched.
+In both formats, report comparable whole-project progress per Codex point in section 3.
+In section 7, project the final quota and margin above 30 points only for a positive
+measured rate, assuming no future reset. Explain missing evidence without inventing gains.
 For every workflow change, delegate synchronization with the canonical GitHub source
 and verification of session startup against the published revision.
 ```
