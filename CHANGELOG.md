@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Specify one authorized independent hourly report at local minute 00, with a fresh thread, normal notifications and eight evidence-based sections.
+- Limit optional reversible cleanup to earlier completed reports from the same automation. Preserve delivery when archival is unavailable.
+- Bundle optional startup instructions and require delegated canonical GitHub synchronization and startup checks for each workflow change.
+- Test the installed guides, upgrade from the previous four-file layout and preservation of existing startup instructions.
+
 ## 1.4.0
 
 - Delegate a connection check for each newly created or discovered project thread before dependent work. Verify both directions with each current peer, including the supervisor.

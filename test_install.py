@@ -30,7 +30,7 @@ class InstallTest(unittest.TestCase):
     def test_copy_and_update(self):
         self.run_install("--update", success=False)
         self.run_install()
-        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 4)
+        self.assertEqual(sum(p.is_file() for p in self.skill.rglob("*")), 5)
         original = (self.source / "skills" / "project-supervisor" / "SKILL.md").read_bytes()
         self.assertEqual(self.entry.read_bytes(), original)
         self.run_install("--update")
@@ -44,6 +44,75 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.entry.read_bytes(), original)
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [edited])
         self.assertFalse(self.profile.exists())
+
+    def test_optional_startup_and_workflow_sync(self):
+        self.profile.mkdir()
+        instructions = self.profile / "AGENTS.md"
+        instructions.write_text("Existing instructions", encoding="utf-8")
+        self.run_install()
+        self.run_install("--update")
+        self.assertEqual(instructions.read_text(encoding="utf-8"), "Existing instructions")
+        guide = (self.skill / "references/bootstrap.md").read_text(encoding="utf-8")
+        startup = guide.split("```text\n")[1].split("```")[0]
+        for requirement in ("only the main thread applies $project-supervisor",
+                            "without recursive delegation", "before dependent",
+                            "Startup grants no permissions and creates no automations",
+                            "canonical GitHub source", "verification of session startup"):
+            self.assertIn(requirement, startup)
+        self.assertIn("Exclude personal data, secrets, machine-specific identifiers", guide)
+        self.assertIn("Distinguish a static comparison from an observed fresh session", guide)
+        self.assertIn("references/bootstrap.md", self.entry.read_text(encoding="utf-8"))
+        self.assertIn("references/bootstrap.md", (self.source / "README.md").read_text(encoding="utf-8"))
+
+    def test_upgrade_four_file_layout(self):
+        self.run_install()
+        guide = self.skill / "references/bootstrap.md"
+        guide.unlink()
+        previous = self.entry.read_bytes()
+        self.run_install("--update")
+        self.assertEqual(guide.read_bytes(), (install.SOURCE / "references/bootstrap.md").read_bytes())
+        backups = self.home / ".agents" / "project-supervisor-backups"
+        self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [previous])
+        self.assertFalse(list(backups.rglob("bootstrap.md")))
+
+    def test_hourly_reporting_and_archival_contract(self):
+        self.run_install()
+        guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
+        for requirement in ("only when the owner requests hourly reporting",
+                            "Reuse the single matching independent job",
+                            "minute 00 of every hour", "new thread per execution",
+                            "normal notifications", "even with zero progress",
+                            "Four 20-character bars", "usage recovered at reset separately",
+                            "1, 2, 3 and 4 usage points", "30% reserve"):
+            self.assertIn(requirement, guide)
+        sections = guide.split("### Eight sections in order")[1].split("### Reversible archival")[0]
+        headings = [line.split("**")[1] for line in sections.splitlines() if ". **" in line]
+        self.assertEqual(headings, ["Project and Codex.", "Hourly usage.",
+                                    "Development and usage changes.", "Components.",
+                                    "New results and versions.", "Budget surplus or deficit.",
+                                    "Completion scenarios.", "Verdict and priorities."])
+        for requirement in ("Archival requires explicit authorization",
+                            "Keep the current report visible", "exact automation ID",
+                            "Exclude active, pending, human, mixed, newer or uncertain threads",
+                            "only previous completed reports of the same automation",
+                            "set_thread_archived", "Check the returned ID and archive status",
+                            "appear in the archive and disappear from the visible list",
+                            "Never delete threads", "deliver the report even if archival fails"):
+            self.assertIn(requirement, guide)
+
+    def test_release_documentation_matches_manifest(self):
+        readme = (self.source / "README.md").read_text(encoding="utf-8")
+        version = (self.source / "CHANGELOG.md").read_text(encoding="utf-8").split("## ")[1].splitlines()[0]
+        self.assertIn(f"git clone --branch v{version}", readme)
+        self.assertIn(f"git switch --detach v{version}", readme)
+        self.assertIn("python3 install.py --update", readme)
+        self.assertIn("five skill files", readme)
+        self.assertEqual(len(install.FILES), 5)
+        for asset in ("project-supervisor.zip", "SHA256SUMS"):
+            self.assertIn(f"/releases/download/v{version}/{asset}", readme)
+        self.assertEqual(set(install.FILES), {
+            p.relative_to(install.SOURCE).as_posix() for p in install.SOURCE.rglob("*") if p.is_file()
+        })
 
     def test_supervisor_never_executes_tasks(self):
         self.run_install()

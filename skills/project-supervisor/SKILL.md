@@ -19,6 +19,8 @@ This boundary applies to every automation, heartbeat, and fallback check. Assign
 
 ## Start or resume
 
+At the first message of a new supervised project, only the main thread applies this skill. An assigned worker executes the task directly. On resumption preserve the existing mandate. Follow the [startup and synchronization guide](references/bootstrap.md) for workflow changes.
+
 1. From the user's message, identify the goal and authorized scope. Use the authority already established in the conversation for the first assignment. Assign an authorized worker to inspect the workspace, instructions, decisions, current state, relevant exchanges, handoffs, and evidence. Request only what is missing. Honor manual pauses across restarts. Leave archived threads closed.
 2. Ask the worker for acceptance criteria, exclusions, shared resources, approvals, and effective permissions. The worker reuses existing records or maintains minimal notes in the authorized project space. Omit secrets and personal data.
 3. Use the fewest useful threads. Keep the active assignee and separate only independent tasks or areas that need continuity. Open threads only with authorization. Prefer temporary agents for short tasks. Assign one owner to each outcome, exclusive resource, or change in progress.
@@ -69,6 +71,10 @@ Delegate releases within the approved scope and in queue order, with all require
 ## Report and pause
 
 Delegate measurements, report preparation, estimates, and usage checks using the [reporting guide](references/reporting.md). Hourly reporting is optional and requires authorization. Have a worker check for an equivalent automation first. Schedule changes require permission and delegated execution. Distinguish a proposed schedule from a confirmed one.
+
+For authorized hourly reporting, assign one worker to maintain one independent local job at minute 00 of every hour, with a new thread per run. Deliver the eight-section report to the owner with notifications even when nothing changes. Archive older completed reports only under explicit authorization. Apply the new-thread connection check before dependent work. A report needing no peer interaction can use existing evidence and publish without waking peers.
+
+For every workflow change, assign a worker to synchronize the canonical GitHub source and verify session startup against the published revision. Report any gap in propagation.
 
 On meaningful progress, a blocker, or a pause, assign one worker to update the task handoff with timestamp and time zone, assignee, state, revision, result, evidence, dependency, exact condition for resuming, next step, and completion criteria. Preserve decisions and event keys. Respect handoffs another agent has taken over.
 

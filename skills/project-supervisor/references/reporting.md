@@ -2,6 +2,33 @@
 
 These instructions are for the assigned reporting worker. The supervisor delegates all reading, measurement, verification, calculations, and record updates, including scheduled and fallback checks. The worker returns the evidence and proposed report. The supervisor evaluates the returned evidence and communicates the result. If no worker is available, the supervisor reports the blocker without executing the check.
 
+## Authorized hourly reporting
+
+Use this format only when the owner requests hourly reporting. The supervisor assigns one reporting worker. The worker checks existing schedules, project, destination and permissions before making changes. Reuse the single matching independent job. If the inventory is incomplete or ambiguous, report the blocker. Create a job only with permission and confirmed absence. Keep monitors and other automations separate.
+
+Use one local project cron job at minute 00 of every hour, every day, in local time. Run in a new thread per execution, independent of the supervisor. Enable normal notifications and deliver the report to the owner in the job result even with zero progress, missing evidence or errors. Verify the saved schedule, destination, enabled state and notification policy. Distinguish the computed next run from a scheduler-confirmed run. Continue until the owner stops reporting or the authorization expires.
+
+Each run is an assigned worker. Use the [connection guide](threads.md) for new threads before dependent work. Preserve the supervisor's exclusive coordination role. Use existing records for independent reporting. Never initiate peer messages, tests or services to fill gaps. Check the scheduled UTC hour as a unique key, then sample usage once per interval. Preserve the actual local time and elapsed interval, including delayed runs and schedule changes. Reconcile previous delivery before repeating anything.
+
+### Eight sections in order
+
+Use the owner's language, a local timestamp, the observation interval, tables and labeled bars. Include all eight sections. Show unknown values as unavailable and label historical estimates with their date. Use 20 characters per percentage bar, one filled block per five percentage points rounded to the nearest block. Show the numeric value separately. Never draw an empty bar for missing data.
+
+1. **Project and Codex.** Four 20-character bars for project complete, project remaining, Codex consumed and Codex remaining. Show the 30% reserve, usable budget above it and the difference between available usage and remaining project work. Label that difference as a comparison of percentages, not a forecast.
+2. **Hourly usage.** Show recent readings, consumption between readings, actual elapsed time and rate in percentage points per hour. Include relative rate bars for the last two intervals and recent mean. Include idle intervals, note rounding and compare rates only with a valid baseline.
+3. **Development and usage changes.** Compare like-for-like observations. Show development gains, usage consumed and usage recovered at reset separately. Distinguish technical estimates, verified milestones and functional tests. Never treat a changed rubric or a reset as development progress.
+4. **Components.** Show a percentage bar per component, sorted by progress, with evidence and scope. Distinguish dated maturity estimates from certified progress. Never average unrelated scores or use passing tests as the overall project percentage.
+5. **New results and versions.** Name the changes since the preceding report, version, environment, evidence and state. Distinguish public releases, candidates, local trials and simulations. State when nothing changed.
+6. **Budget surplus or deficit.** Show the next reset, time remaining, usable budget, recommended daily and hourly rates, observed rate and signed variance. For a verified 168-hour cycle with a 30% reserve, planned consumption is 70 percentage points times elapsed hours divided by 168. Subtract actual consumption to find the surplus or deficit. When justified, project the reserve and exhaustion dates and compare them with reset. State assumptions.
+7. **Completion scenarios.** For each rate of 1, 2, 3 and 4 usage points per development point, multiply the remaining project percentage by the rate. Subtract the cost from remaining usage and show any deficit. The maximum rate for keeping the reserve is usable budget divided by remaining development when positive. These are scenarios, not measured productivity.
+8. **Verdict and priorities.** Report feasibility, blockers, owners, next milestone, next report time and evidence. Identify the missing evidence for unavailable calculations.
+
+### Reversible archival
+
+Archival requires explicit authorization. Prepare and save the current report first. Before the final response, make one bounded cleanup pass with official thread inventory, read and archive tools. Keep the current report visible. If it is not ready, protect the latest completed report. Verify the exact automation ID from each candidate's run metadata, its earlier interval, completed final response, full history and current state. A title alone is insufficient. Exclude active, pending, human, mixed, newer or uncertain threads. Recheck each candidate immediately before archiving. Archive only previous completed reports of the same automation.
+
+In Codex, call `set_thread_archived` with `archived=true` for each eligible ID. Check the returned ID and archive status. Verify that the archived IDs appear in the archive and disappear from the visible list, and that the current report remains visible. Record a failed or unconfirmed result as such. Never delete threads. If access, evidence, permission or time is missing, skip cleanup and deliver the report even if archival fails. Never start another job for cleanup.
+
 ## Establish a baseline
 
 For a new thread, use the [connection guide](threads.md). Keep sender authorization, dispatch, receipt and reaction separate. Report verified directions out of 2N and list outstanding pairs. Keep this check separate from project implementation progress.

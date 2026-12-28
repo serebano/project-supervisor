@@ -18,28 +18,22 @@ the existing evidence and report ownership, progress, and the first blocker.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.4.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.5.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
-On Windows, you can use `py -3` in place of `python3`. The installer copies only the four skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
+On Windows, you can use `py -3` in place of `python3`. The installer copies only the five skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.4.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.4.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.4.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.5.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.5.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.5.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
 ## Optional startup instructions
 
-Codex can select the skill from its description. To request coordination when starting a project, manually add this paragraph to the global instructions you already use.
+Codex can select the skill from its description. To apply it from the first message of each new project, manually add the [startup text](skills/project-supervisor/references/bootstrap.md) to your existing global instructions. The main thread coordinates and assigned workers execute directly. Active projects keep their mandate. The installer leaves global instructions untouched.
 
-```text
-When I ask you to coordinate a project, start with $project-supervisor.
-Have an authorized worker inspect scope and roles. Obtain any missing approval
-before delegating or communicating across threads.
-```
-
-The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look there instead. A nonempty global `AGENTS.override.md` takes precedence. Keep your existing instructions and start a new session. To remove the preference, delete only the paragraph you added. See [how Codex reads instructions](https://developers.openai.com/codex/guides/agents-md/).
+The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look there instead. A nonempty global `AGENTS.override.md` takes precedence. Back up the effective file, then add the startup text once in a clearly marked section or update the existing section. Preserve unrelated instructions. Start a new session and verify its startup rules. To remove the preference, delete only the section you added. See [how Codex reads instructions](https://developers.openai.com/codex/guides/agents-md/).
 
 ## Work with a team
 
@@ -49,6 +43,14 @@ The global file is usually `~/.codex/AGENTS.md`. If you set `CODEX_HOME`, look t
 - State the priority, boundaries, and permitted actions. Ask a worker to verify model availability and the relevant project state.
 - To resume work automatically when an external dependency clears, you need a configured event or an authorized periodic check. Without one, return to the thread and ask the supervisor to assign a worker to verify the result and coordinate resumption.
 - For a progress report, ask for implementation progress, functional test results, and the first blocker separately. The [reporting guide](skills/project-supervisor/references/reporting.md) explains estimates and the weekly usage reserve.
+
+## Hourly reports and cleanup
+
+Only with owner authorization, assign a worker to check for an existing report job. Reuse one independent local job at minute 00 of every hour, with a fresh thread per run and normal notifications even without progress. The [reporting guide](skills/project-supervisor/references/reporting.md) specifies eight sections, percentage bars, changes, evidence, budget projections and scenarios. With separate permission, archive only earlier completed reports from that same automation. Preserve the latest report, active and human conversations. Publish even when archival fails.
+
+## Workflow changes
+
+For every workflow change, delegate synchronization with the canonical GitHub source and verification of session startup against the published revision. Follow the [startup and synchronization guide](skills/project-supervisor/references/bootstrap.md). Keep private and machine-specific data out of the repository. Record unresolved publication, installation or startup checks separately.
 
 ## When a thread joins the project
 
@@ -60,12 +62,12 @@ For example, with eight peers the new thread needs 16 directional checks. If all
 
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.4.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.5.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.4.0
+git switch --detach v1.5.0
 python3 install.py --update
 ```
 
