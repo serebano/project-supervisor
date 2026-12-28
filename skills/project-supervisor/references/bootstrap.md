@@ -24,6 +24,9 @@ scripts/report.py with the local rubric. Avoid full histories, repeated work and
 reports. Verify the workflow with fixtures without starting any automation.
 Keep the local rubric current through evidence-backed handoffs. Freeze its definition
 and start a new comparison baseline when the definition changes.
+Write handoffs, including Markdown, as inert data without shell evaluation.
+Before each QA launch, require demonstrated isolation and a verified exclusive slot.
+Honor pauses. If either gate is missing, do not launch. Follow references/safe-handoffs.md.
 For every workflow change, delegate synchronization with the canonical GitHub source
 and verification of session startup against the published revision.
 ```
