@@ -14,6 +14,8 @@ Use one economical worker and the same [offline generator](../scripts/report.py)
 
 Freeze the scoring definition. The fingerprint includes the project, rubric ID, component and criterion identities, descriptions, stages and weights. Evidence, timestamps and status may evolve. A scoring change requires a new rubric version and a new baseline. The script rejects invalid snapshots and never compares scores across different fingerprints. Missing proof makes the global score unavailable. Do not infer missing history.
 
+**Maintain the snapshot.** On each relevant handoff, the designated rubric owner checks only affected criteria against the new revision and evidence. Record each changed status, supporting locator and remaining gap, including regressions. Advance `as_of` only after reviewing the changes. Validate the candidate with `--check`, compare its fingerprint with the frozen definition, then replace the snapshot atomically. Preserve the previous snapshot if validation fails. A reporting worker uses the latest validated file and states the cutoff. If a newer handoff is missing from the snapshot, flag the gap and the last documented score rather than claiming a fresh measurement. Never change progress on the basis of a message alone.
+
 **Run.** Use `python3 -B scripts/report.py --root REPORTS --rubric SNAPSHOT --check` to verify a snapshot without sampling usage. For a report, supply `--ledger LEDGER` instead of `--check`. Use a local JSON ledger with `project`, `automationId` and `observations`. Before sampling, check the current scheduled key for duplicates. Read the official 10,080-minute usage window once. Pass JSON on standard input:
 
 ```json

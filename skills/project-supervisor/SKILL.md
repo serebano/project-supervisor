@@ -80,6 +80,8 @@ In both report types, ask the worker to show whole-project efficiency in section
 
 Use one economical reporting worker with minimal context. The worker runs the [offline report generator](scripts/report.py) with one official usage reading and a validated local rubric. Follow the [input contract](references/reporting.md#deterministic-reporting). Avoid full transcripts, permanent reporting threads and duplicate handoff reports. Keep on-demand checks read-only. Verify the installed workflow with fixtures without triggering an automation.
 
+Assign a rubric owner to maintain evidence and status on relevant handoffs. Freeze the scoring definition and report the actual evidence cutoff. A changed rubric starts a new baseline. Treat missing or stale evidence explicitly.
+
 For every workflow change, assign a worker to synchronize the canonical GitHub source and verify session startup against the published revision. Report any gap in propagation.
 
 On meaningful progress, a blocker, or a pause, assign one worker to update the task handoff with timestamp and time zone, assignee, state, revision, result, evidence, dependency, exact condition for resuming, next step, and completion criteria. Preserve decisions and event keys. Respect handoffs another agent has taken over.
