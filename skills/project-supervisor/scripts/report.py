@@ -90,8 +90,9 @@ def proof(entry, directory, root, cache):
     require(match, "locator invalid")
     first, last = int(match[1]), int(match[2] or match[1])
     if target not in cache:
-        cache[target] = target.read_text(encoding="utf-8").splitlines()
-    lines = cache[target]
+        raw = target.read_bytes()
+        cache[target] = raw.decode("utf-8").splitlines(), hashlib.sha256(raw).hexdigest()
+    lines, _ = cache[target]
     require(first <= last <= len(lines) and any(line.strip() for line in lines[first-1:last]),
             "locator fără conținut")
     return (str(target), first, last)
@@ -154,7 +155,11 @@ def evaluate(path, root):
     canonical = json.dumps([1, project, grid_id, sorted(definition)], ensure_ascii=False,
                            separators=(",", ":")).encode("utf-8")
     digest = hashlib.sha256(canonical).hexdigest()
+    evidence = hashlib.sha256()
+    for target, (_, signature) in sorted(cache.items()):
+        evidence.update(json.dumps([target.relative_to(root).as_posix(), signature]).encode("utf-8"))
     return dict(project=project, grid=grid_id, digest=digest, snapshot=hashlib.sha256(raw).hexdigest(),
+                evidence=evidence.hexdigest(),
                 stages=stages, as_of=as_of,
                 score=score, rows=rows, gaps=gaps, criteria=len(criteria), files=len(cache))
 
@@ -216,19 +221,55 @@ def table(headers, rows):
                      + ["| " + " | ".join(row) + " |" for row in rows])
 
 
-def hourly_summary(sample):
+def validation(grid, checked):
+    require(grid["as_of"] <= checked, "grilă ulterioară verificării")
+    return dict(snapshot=grid["snapshot"], fingerprint=grid["digest"], evidence=grid["evidence"],
+                checkedAt=checked.astimezone(timezone.utc).isoformat())
+
+
+def exact_pp(delta):
+    if delta is None:
+        return UNKNOWN
+    # Do not display a rounded zero or round a small change up to a whole cell.
+    number = fmt(delta)
+    if Fraction(number.replace(",", ".")) != delta:
+        number = str(delta)
+    return number + " pp"
+
+
+def delta_label(delta):
+    if delta is None:
+        return "Δ ?"
+    return "Δ " + ("+" if delta > 0 else "") + exact_pp(delta)
+
+
+def marked_bar(value, delta, reverse=False):
+    blocks = list(bar(value))
+    if value is None:
+        return UNKNOWN
+    if delta:
+        low, high = sorted((value - delta, value))
+        for i in range(20):
+            start, end = 5 * i, 5 * (i + 1)
+            if low < end and high > start:
+                blocks[i] = "▓" if delta > 0 and low <= start and end <= high else "▒"
+    return "".join(reversed(blocks) if reverse else blocks)
+
+
+def hourly_summary(sample, result):
     width = max(3, len(fmt(sample.progress, "%")), len(fmt(sample.used, "%")))
+    delta_width = max(len(delta_label(d)) for d in (result.progress_delta, result.usage_delta))
 
-    def row(label, value, remaining_label, reverse=False):
+    def row(label, value, remaining_label, delta, reverse=False):
+        change = delta_label(delta)
         if value is None:
-            return f"{label:<13}  {UNKNOWN}   {remaining_label:<13} {UNKNOWN}"
-        blocks = bar(value)
-        if reverse:
-            blocks = blocks[::-1]
-        return f"{label:<13}  {blocks}  {fmt(value, '%'):>{width}}   {remaining_label:<13} {fmt(100 - value, '%')}"
+            return f"{label:<13}  {UNKNOWN}   {remaining_label:<13} {UNKNOWN}   {change}"
+        blocks = marked_bar(value, delta, reverse)
+        return (f"{label:<13}  {blocks}  {fmt(value, '%'):>{width}}   {change:<{delta_width}}   "
+                f"{remaining_label:<13} {fmt(100 - value, '%')}")
 
-    work = row("Treabă făcută", sample.progress, "Treabă rămasă")
-    usage = row("Codex păpat", sample.used, "Codex rămas", reverse=True)
+    work = row("Treabă făcută", sample.progress, "Treabă rămasă", result.progress_delta)
+    usage = row("Codex păpat", sample.used, "Codex rămas", result.usage_delta, reverse=True)
     return f"{work}\n{usage}\n"
 
 
@@ -254,9 +295,12 @@ def render(grid, sample, previous, data, reason=None, older=None, reference=None
         report.append(f"## {index}. {headings[index-1]}")
         report.extend(parts)
 
-    bars = [f"{name:<20} {bar(value)}  {fmt(value, '%')}" for name, value in
-            (("Proiect finalizat", progress), ("Proiect rămas", remaining),
-             ("Codex consumat", used), ("Codex disponibil", available))]
+    bars = [f"{'Proiect finalizat':<20} {marked_bar(progress, result.progress_delta)}  "
+            f"{fmt(progress, '%')}   {delta_label(result.progress_delta)}",
+            f"{'Proiect rămas':<20} {bar(remaining)}  {fmt(remaining, '%')}",
+            f"{'Codex consumat':<20} {marked_bar(used, result.usage_delta, True)}  "
+            f"{fmt(used, '%')}   {delta_label(result.usage_delta)}",
+            f"{'Codex disponibil':<20} {bar(available)}  {fmt(available, '%')}"]
     margin = available - remaining if available is not None and remaining is not None else None
     section(1, "```text\n" + "\n".join(bars) + "\n```",
             f"Rezervă 30% · Utilizabil {fmt(budget, ' pp')} · Disponibil minus proiect rămas "
@@ -277,7 +321,7 @@ def render(grid, sample, previous, data, reason=None, older=None, reference=None
                   fmt(value, " pp/h")) for key, value in rates]
     section(2, table(("Citire locală", "Consumat", "Disponibil"), usage_rows),
             table(("Ritm", "Bară", "Consum"), rate_rows),
-            f"Consum între citiri {fmt(result.usage_delta, ' pp')}. Valorile întregi neschimbate pot ascunde variații.")
+            f"Consum între citiri {exact_pp(result.usage_delta)}. Valorile întregi neschimbate pot ascunde variații.")
     comparison = reason or ("Lipsește reperul comparabil." if not previous else
                             "Grilă nouă, schimbată sau fără valori sursă." if result.progress_delta is None else
                             "Reset diferit sau consum nedeterminabil." if result.usage_delta is None else
@@ -289,8 +333,8 @@ def render(grid, sample, previous, data, reason=None, older=None, reference=None
             comparison += " Ora resetului viitor s-a modificat. Nu există dovadă de reset efectuat."
     section(3, f"{interval} · {comparison}",
             table(("Indicator", "Valoare"), [
-                ("Δ progres global", fmt(result.progress_delta, " pp")),
-                ("Δ usage consumat", fmt(result.usage_delta, " pp")),
+                ("Δ progres global", exact_pp(result.progress_delta)),
+                ("Δ usage consumat", exact_pp(result.usage_delta)),
                 ("Randament", fmt(result.efficiency, " pp/pp"))]),
             f"Grilă {grid['grid']} · {grid['criteria']} criterii · {grid['files']} fișiere · "
             f"probe la {grid['as_of'].isoformat()}." if grid else "Grilă indisponibilă.")
@@ -468,6 +512,12 @@ def run(args, data):
     reason = None
     try:
         grid = evaluate(args.rubric, root)
+        if "validation" in data:
+            receipt = data["validation"]
+            fields(receipt, ("snapshot", "fingerprint", "evidence", "checkedAt"))
+            checked = stamp(receipt["checkedAt"])
+            require(checked <= time.astimezone(timezone.utc), "verificare ulterioară citirii")
+            require(receipt == validation(grid, checked), "grila sau dovezile s-au schimbat după verificare")
         require(grid["as_of"].astimezone(timezone.utc) <= time.astimezone(timezone.utc), "grilă ulterioară citirii")
     except (ValueError, KeyError, TypeError, OSError, ArithmeticError) as error:
         grid, reason = None, "Grila nu a putut fi verificată. " + (
@@ -511,11 +561,14 @@ def run(args, data):
         sample = Observation(time, project, grid["digest"] if grid else "", reset,
                              grid["score"] if grid else None, used, verified=fresh, rounded_usage=True)
         if args.slot:
-            output = hourly_summary(sample)
+            output = hourly_summary(sample, measure(previous, sample) if previous else Result())
         else:
             output = render(grid, sample, previous, data, reason, older, records[0]["id"] if records else None)
         if write:
-            ledger["observations"].append(compact_record(args.slot, sample, grid, reason, previous, attempt))
+            record = compact_record(args.slot, sample, grid, reason, previous, attempt)
+            if grid and "validation" in data:
+                record["globalComparison"]["validation"] = data["validation"]
+            ledger["observations"].append(record)
         return output
 
 
@@ -534,6 +587,7 @@ def main():
         if args.check:
             grid = evaluate(args.rubric, args.root)
             print(json.dumps(dict(grid=grid["grid"], fingerprint=grid["digest"], snapshot=grid["snapshot"],
+                                  validation=validation(grid, datetime.now(timezone.utc)),
                                   points=str(grid["score"]),
                                   total=100, components=len(grid["rows"]), criteria=grid["criteria"],
                                   files=grid["files"], gaps=len(grid["gaps"])), ensure_ascii=False))

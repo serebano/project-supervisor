@@ -22,6 +22,8 @@ Freeze the scoring definition. The fingerprint includes the project, rubric ID, 
 {"sampledAt":"2026-01-01T09:00:00+00:00","usage":{"windowDurationMins":10080,"usedPercent":10,"resetsAt":1767744000},"results":[],"versions":{},"priorities":[],"next":"Next milestone"}
 ```
 
+For both modes, check for duplicate slots first, then validate the latest evidence-backed snapshot with `--check` before taking the single usage reading. Add the exact returned `validation` object to the example above. Keep subsecond precision in `sampledAt`. The report checks the snapshot, definition, evidence files and UTC ordering again. The receipt binds the input and does not certify the meaning of the evidence. A failed check calls for `"validation": null`. If the receipt fails or inputs drift, keep the actual usage, mark progress unavailable and do not resample. Older clients omitting the field retain the original checks. A receipt never refreshes the rubric cutoff.
+
 Use actual observations. `resetsAt` is a Unix timestamp in seconds. Pass `usage: {}` if the window is unavailable. Only if independently verified, include `confirmation` for the latest pending report with `slot`, `automationId`, `threadId`, `turnId`, `messageId` and `completedAt` (Unix seconds). Inspect just the relevant official run and final message. A confirmation is not an assumption of owner receipt.
 
 For hourly execution only, add `--slot YYYY-MM-DDTHH:00Z --automation-id JOB` and a `deliveryAttempt` object with the current official `automationId`, `threadId` and `turnId`. The script checks identity and uniqueness and appends one compact observation under a lock. A confirmed prior delivery can be reconciled in that transaction. The new record stays pending until delivery evidence exists. For on-demand work omit both arguments. Use `--baseline ID` only for an expressly requested prior observation. Without a slot, the ledger is read-only even with a supplied confirmation. `--dry-run` simulates an hourly run without writing. Verify both modes with temporary data and no live automations. If the script fails, keep the hourly report to two lines and mark missing values unavailable. For on-demand requests, deliver all eight sections and explain the blocker.
@@ -50,9 +52,11 @@ Each run is an assigned worker. Use the [connection guide](threads.md) for new t
 Publish only the two lines returned by the generator in a single plain text block. Align both 20-character bars. Fill completed work from the left and consumed Codex from the right. Show the remaining percentage on the same line as each bar. Use the last documented score when newer evidence awaits review. Record the cutoff and discrepancy in the worker's internal notes. Do not add headings, dates, scenarios, commentary or other figures.
 
 ```text
-Treabă făcută  █████████████░░░░░░░  66%   Treabă rămasă 34%
-Codex păpat    ░░░░░░░░░░░░░░░░░░░█   7%   Codex rămas   93%
+Treabă făcută  ████████████▓▒░░░░░░  66%   Δ +6 pp   Treabă rămasă 34%
+Codex păpat    ░░░░░░░░░░░░░░░░░░▒▓   7%   Δ +7 pp   Codex rămas   93%
 ```
+
+In both formats mark each complete five-point gain with ▓ and a partially changed cell or regression with ▒. Use the exact signed delta for magnitude and direction. Show Δ ? independently for each unavailable comparison. The example compares against 60% complete and 0% consumed. Section 1 of the detailed report keeps its four bars and marks the completed and consumed rows.
 
 Use only the completed work and remaining Codex percentages in the notification. For this example, set the title to “Treabă făcută 66%” and the summary to “Codex rămas 93%”. Use the actual values in each run. If a value is unavailable, use “indisponibil” in place of its bar and percentage, including in the corresponding notification field.
 

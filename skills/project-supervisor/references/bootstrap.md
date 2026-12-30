@@ -15,6 +15,8 @@ the independent hourly reporting and archival rules in the installed reporting g
 Hourly output has two aligned 20-character bars. Show Treabă făcută from the left with
 Treabă rămasă on the first line. Show Codex păpat from the right with Codex rămas on
 the second line. Notify with Treabă făcută and Codex rămas only.
+Before each usage reading validate the snapshot and retain its validation receipt.
+Mark changes in the two bars and show Δ ? for an unavailable comparison.
 For on-demand progress reports, delegate a fresh observation and return eight
 sections and bars in the requesting conversation. Compare with the last valid completed
 automatic hourly report unless the owner specifies another interval. Leave the hourly
