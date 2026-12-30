@@ -119,10 +119,10 @@ class ReportTest(unittest.TestCase):
         slot = "2026-01-01T09:00Z"
         self.data["usage"] = {}
         output = self.run_report(slot, dry_run=True)
-        self.assertEqual(output.splitlines()[1], "Codex păpat    indisponibil   Codex rămas   indisponibil")
+        self.assertEqual(output.splitlines()[1], "Codex păpat    indisponibil   Codex rămas   indisponibil   Δ ?")
         self.grid.unlink()
         output = self.run_report(slot)
-        self.assertEqual(output.splitlines()[0], "Treabă făcută  indisponibil   Treabă rămasă indisponibil")
+        self.assertEqual(output.splitlines()[0], "Treabă făcută  indisponibil   Treabă rămasă indisponibil   Δ ?")
         self.assertEqual(output.count("indisponibil"), 4)
         self.assertNotIn("░", output)
 
@@ -141,8 +141,8 @@ class ReportTest(unittest.TestCase):
         preview = self.run_report(dry_run=True, slot=slot)
         first = self.run_report(slot)
         self.assertEqual(first.splitlines(), [
-            "Treabă făcută  ██████████████░░░░░░  70%   Treabă rămasă 30%",
-            "Codex păpat    ░░░░░░░░░░░░░░░░░░██  10%   Codex rămas   90%",
+            "Treabă făcută  ██████████████░░░░░░  70%   Δ ?   Treabă rămasă 30%",
+            "Codex păpat    ░░░░░░░░░░░░░░░░░░██  10%   Δ ?   Codex rămas   90%",
         ])
         self.assertEqual(first, preview)
         after = self.ledger.read_bytes()
@@ -159,12 +159,16 @@ class ReportTest(unittest.TestCase):
             self.data["sampledAt"] = f"2026-01-01T09:{minutes}:00Z"
             output = self.run_report()
             self.assertIn("Randament | 0,5 pp/pp", output)
+            self.assertIn("█" * 14 + "▒" + "░" * 5 + "  72%   Δ +2 pp", output)
+            self.assertIn("░" * 17 + "▒██  14%   Δ +4 pp", output)
             self.assertIn("Cotă la final 30 pp", output)
             self.assertIn(f"{minutes * 60} s", output)
             self.assertEqual(output.count("## "), 8)
             self.assertEqual(self.ledger.read_bytes(), after)
         self.data["sampledAt"] = "2026-01-01T10:00:00Z"
-        self.run_report("2026-01-01T10:00Z")
+        work, usage = self.run_report("2026-01-01T10:00Z").splitlines()
+        self.assertIn("Δ +2 pp", work)
+        self.assertIn("Δ +4 pp", usage)
         rows = json.loads(self.ledger.read_text())["observations"]
         self.assertEqual([row["delivery"] for row in rows], ["confirmed", "pending_unconfirmed"])
         self.assertEqual(rows[1]["projectDeltaPP"], "2")
@@ -173,6 +177,64 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Reper nominal 2026-01-01T09:00Z", output)
         self.assertIn("Impl. · Test · Live", output)
         self.assertIn("Raport orar estimat 2026-01-01T10:00+00:00", output)
+
+    def test_checked_snapshot_binds_evidence_before_both_reports(self):
+        receipt = report.validation(report.evaluate(self.grid, self.root), report.stamp(self.data["sampledAt"]))
+        self.data["validation"] = receipt
+        before = self.ledger.read_bytes()
+        self.assertIn("70%", self.run_report())
+        self.assertEqual(self.ledger.read_bytes(), before)
+        self.run_report("2026-01-01T09:00Z")
+        row = json.loads(self.ledger.read_text())["observations"][0]
+        self.assertEqual(row["globalComparison"]["validation"], receipt)
+        (self.root / "proof.md").write_text("Other evidence\nSame locator\n", encoding="utf-8")
+        self.assertIn("dovezile s-au schimbat", self.run_report())
+        self.data["sampledAt"] = "2026-01-01T10:00:00Z"
+        out = self.run_report("2026-01-01T10:00Z")
+        self.assertIn("indisponibil", out.splitlines()[0])
+        self.assertIn("10%", out.splitlines()[1])
+        self.assertFalse(json.loads(self.ledger.read_text())["observations"][-1]["globalComparison"]["verified"])
+
+    def test_validation_time_and_changed_snapshot(self):
+        grid = report.evaluate(self.grid, self.root)
+        with self.assertRaises(ValueError):
+            report.validation(grid, report.stamp("2026-01-01T08:58:00Z"))
+        self.data["validation"] = report.validation(grid, report.stamp("2026-01-01T09:01:00Z"))
+        self.assertIn("verificare ulterioară", self.run_report())
+        self.data["sampledAt"] = "2026-01-01T09:02:00Z"
+        self.save_grid(75)
+        self.assertIn("dovezile s-au schimbat", self.run_report())
+
+    def test_delta_markers_full_partial_negative_and_tiny(self):
+        # Read from the right: 0..5 previously used, 5..10 mixed, 10..15 new.
+        self.assertEqual(report.marked_bar(15, 8, True), "░" * 17 + "▓▒█")
+        self.assertEqual(report.marked_bar(65, 5), "█" * 12 + "▓" + "░" * 7)
+        self.assertEqual(report.marked_bar(60, -5), "█" * 12 + "▒" + "░" * 7)
+        self.assertEqual(report.delta_label(Fraction(1, 1000)), "Δ +1/1000 pp")
+        self.assertEqual(report.delta_label(0), "Δ 0 pp")
+        self.assertEqual(report.delta_label(None), "Δ ?")
+        self.assertEqual(report.marked_bar(60, None), report.bar(60))
+        self.assertEqual(report.marked_bar(0, 0), "░" * 20)
+
+    def test_check_cli_is_read_only(self):
+        self.snapshot["as_of"] = "2000-01-01T00:00:00Z"
+        self.write_grid()
+        before = self.ledger.read_bytes()
+        answer = subprocess.check_output([sys.executable, "-B", report.__file__, "--check",
+                                          "--root", self.root, "--rubric", self.grid])
+        checked = json.loads(answer)["validation"]
+        self.assertEqual(checked, report.validation(report.evaluate(self.grid, self.root),
+                                                   report.stamp(checked["checkedAt"])))
+        self.assertEqual(before, self.ledger.read_bytes())
+
+    def test_hourly_documentation_example_matches_exactly(self):
+        sample = Observation(report.stamp(self.data["sampledAt"]), "Example", "grid", None, 66, 7)
+        example = report.hourly_summary(sample, Result(6, 7))
+        guide = (install.SOURCE / "references/reporting.md").read_text(encoding="utf-8")
+        self.assertIn(example, guide)
+        self.assertEqual(len(example.splitlines()), 2)
+        for line in example.splitlines():
+            self.assertEqual(sum(c in "█▓▒░" for c in line), 20)
 
     def test_missing_window_and_explicit_reference(self):
         self.data["usage"] = {}
@@ -291,7 +353,8 @@ class ReportTest(unittest.TestCase):
         self.assertTrue(output.splitlines()[1].endswith("83%"))
         self.assertTrue("17%" in output.splitlines()[1])
         self.assertEqual(len(output.splitlines()), 2)
-        self.assertNotIn("pp", output)
+        self.assertIn("Δ ?", output.splitlines()[0])
+        self.assertIn("Δ +2 pp", output.splitlines()[1])
         self.assertIn("Δ usage consumat | 2 pp", detail)
         self.assertIn("Randament | indisponibil", detail)
         self.assertIn("Cotă la final indisponibil", detail)

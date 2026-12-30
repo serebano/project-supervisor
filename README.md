@@ -58,6 +58,8 @@ The on-demand report shows measured whole-project progress per Codex point in se
 
 ## Deterministic reports
 
+Run `report.py --check` on the latest snapshot before reading usage. Include the returned `validation` object with the sample. The two primary bars mark changes relative to the confirmed baseline. A missing comparison shows Δ ?. Notifications still contain only the completed and available percentages.
+
 Use one economical worker and the [offline report generator](skills/project-supervisor/scripts/report.py) for both formats. It reads a local rubric and ledger, validates evidence references, computes the result and renders the two hourly lines or all eight on-demand sections. The [generic rubric](skills/project-supervisor/references/rubric-v1.json) is a template without private evidence. Follow the [input and ledger contract](skills/project-supervisor/references/reporting.md#deterministic-reporting) for a project-specific snapshot.
 
 The worker uses a single official usage sample and only the relevant delivery metadata. An on-demand run is read-only. Validate the installation with disposable fixtures and `python3 test_install.py`. These tests create no schedules or messages.

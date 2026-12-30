@@ -78,6 +78,8 @@ Delegate releases within the approved scope and in queue order, with all require
 
 ## Report and pause
 
+For hourly and on-demand reports, validate the current snapshot before the single usage reading. Pass the validation receipt to the generator. Mark comparable changes on the work and consumption bars, with Δ ? for an unavailable comparison. Leave notifications limited to the two requested percentages.
+
 Delegate measurements, report preparation, estimates, and usage checks using the [reporting guide](references/reporting.md). Hourly reporting is optional and requires authorization. Have a worker check for an equivalent automation first. Schedule changes require permission and delegated execution. Distinguish a proposed schedule from a confirmed one.
 
 For authorized hourly reporting, assign one worker to maintain one independent local job at minute 00 of every hour, with a new thread per run. Deliver two aligned 20-character bars. Show Treabă făcută from the left with Treabă rămasă on the same line. Show Codex păpat from the right with Codex rămas on the same line. Use only Treabă făcută and Codex rămas in the notification, even when nothing changes. Archive older completed reports only under explicit authorization. Apply the new-thread connection check before dependent work. A report needing no peer interaction can use existing evidence and publish without waking peers.
