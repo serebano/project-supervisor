@@ -111,11 +111,27 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(len(report.bar(Fraction(681, 10))), 20)
         self.assertEqual(report.fmt(Fraction(681, 10)), "68,1")
 
+    def test_hourly_missing_values_are_not_zero(self):
+        slot = "2026-01-01T09:00Z"
+        self.data["usage"] = {}
+        output = self.run_report(slot, dry_run=True)
+        self.assertEqual(output.splitlines()[2:], ["Codex rămas    indisponibil", "Codex păpat    indisponibil"])
+        self.grid.unlink()
+        output = self.run_report(slot)
+        self.assertEqual(output.splitlines()[:2], ["Treabă făcută  indisponibil", "Treabă rămasă  indisponibil"])
+        self.assertEqual(output.count("indisponibil"), 4)
+        self.assertNotIn("░", output)
+
     def test_hourly_then_demand_does_not_replace_baseline(self):
         slot = "2026-01-01T09:00Z"
         preview = self.run_report(dry_run=True, slot=slot)
         first = self.run_report(slot)
-        self.assertEqual(first.count("## "), 8)
+        self.assertEqual(first.splitlines(), [
+            "Treabă făcută  ██████████████░░░░░░  70%",
+            "Treabă rămasă  ██████░░░░░░░░░░░░░░  30%",
+            "Codex rămas    ██████████████████░░  90%",
+            "Codex păpat    ██░░░░░░░░░░░░░░░░░░  10%",
+        ])
         self.assertEqual(first, preview)
         after = self.ledger.read_bytes()
         with self.assertRaises(ValueError):
@@ -256,12 +272,17 @@ class ReportTest(unittest.TestCase):
                 self.save_grid(75)
                 self.snapshot["as_of"] = "2026-01-01T10:58:00Z"
                 self.write_grid()
+                detail = self.run_report()
             output = self.run_report(slot)
         rows = json.loads(self.ledger.read_text())["observations"]
         self.assertEqual([row["globalComparison"]["verified"] for row in rows], [True, False, True])
-        self.assertIn("Δ usage consumat | 2 pp", output)
-        self.assertIn("Randament | indisponibil", output)
-        self.assertIn("Cotă la final indisponibil", output)
+        self.assertTrue(output.splitlines()[2].endswith("83%"))
+        self.assertTrue(output.splitlines()[3].endswith("17%"))
+        self.assertEqual(len(output.splitlines()), 4)
+        self.assertNotIn("pp", output)
+        self.assertIn("Δ usage consumat | 2 pp", detail)
+        self.assertIn("Randament | indisponibil", detail)
+        self.assertIn("Cotă la final indisponibil", detail)
         self.assertIsNone(rows[-1]["projectDeltaPP"])
         del rows[0]["globalComparison"]["verified"]
         self.assertFalse(report.prior_sample(rows[0], "Example project").verified)
@@ -728,12 +749,12 @@ class InstallTest(unittest.TestCase):
         self.assertEqual([p.read_bytes() for p in backups.rglob("SKILL.md")], [previous])
         self.assertFalse(list(backups.rglob("bootstrap.md")))
 
-    def test_on_demand_reports_share_format_without_hourly_side_effects(self):
+    def test_on_demand_reports_preserve_detail_without_hourly_side_effects(self):
         self.run_install()
         guide = (self.skill / "references/reporting.md").read_text(encoding="utf-8")
         demand = guide.split("## On-demand reports")[1].split("## Authorized hourly reporting")[0]
         for requirement in ("10 or 15 minutes", "a fresh observation", "once for this request",
-                            "in the requesting conversation", "same eight sections and bars",
+                            "in the requesting conversation", "eight sections and bars",
                             "last valid completed automatic hourly report for this project",
                             "published final result and matching observation",
                             "Skip pending, failed, duplicate or unverified runs",

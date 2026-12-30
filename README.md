@@ -18,14 +18,14 @@ the existing evidence and report ownership, progress, and the first blocker.
 With Git and Python 3.9 or later, run these commands in a directory that has no existing `project-supervisor` checkout.
 
 ```sh
-git clone --branch v1.10.0 https://github.com/serebano/project-supervisor.git
+git clone --branch v1.11.0 https://github.com/serebano/project-supervisor.git
 cd project-supervisor
 python3 install.py
 ```
 
 On Windows, you can use `py -3` in place of `python3`. The installer copies only the twelve skill files to `~/.agents/skills/project-supervisor`. It stops if the skill already exists there or in `$CODEX_HOME/skills` (by default `~/.codex/skills`). It downloads nothing and leaves global instructions untouched.
 
-Alternatively, download the [v1.10.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.10.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.10.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
+Alternatively, download the [v1.11.0 ZIP](https://github.com/serebano/project-supervisor/releases/download/v1.11.0/project-supervisor.zip) and compare its SHA-256 digest with the [published checksum](https://github.com/serebano/project-supervisor/releases/download/v1.11.0/SHA256SUMS). Extract it into a temporary directory. Move the `project-supervisor` folder into `~/.agents/skills/` only if you have no existing installation in either location.
 
 Open a new session and try the prompt above. If the skill is missing, restart Codex and check [how Codex discovers skills](https://developers.openai.com/codex/skills/).
 
@@ -50,15 +50,15 @@ Before a worker stops, record the next concrete step and its owner, or the block
 
 ## Hourly reports and cleanup
 
-For a current report on demand, including a 10- or 15-minute check, request a fresh observation in the conversation. Use the same eight sections and bars as the hourly report. Compare actual observation times with the last valid completed automatic hourly report unless the owner specifies another interval. Show elapsed time and resets separately. Leave the hourly baseline, register, schedule, archival and notifications untouched. See [on-demand reports](skills/project-supervisor/references/reporting.md#on-demand-reports).
+For a current report on demand, including a 10- or 15-minute check, request a fresh observation in the conversation. Use eight sections and bars. Compare actual observation times with the last valid completed automatic hourly report unless the owner specifies another interval. Show elapsed time and resets separately. Leave the hourly baseline, register, schedule, archival and notifications untouched. See [on-demand reports](skills/project-supervisor/references/reporting.md#on-demand-reports).
 
-Only with owner authorization, assign a worker to check for an existing report job. Reuse one independent local job at minute 00 of every hour, with a fresh thread per run and normal notifications even without progress. The [reporting guide](skills/project-supervisor/references/reporting.md) specifies eight sections, percentage bars, changes, evidence, budget projections and scenarios. With separate permission, archive only earlier completed reports from that same automation. Preserve the latest report, active and human conversations. Publish even when archival fails.
+Only with owner authorization, assign a worker to check for an existing report job. Reuse one independent local job at minute 00 of every hour, with a fresh thread per run and normal notifications even without progress. The [reporting guide](skills/project-supervisor/references/reporting.md) specifies four hourly percentage bars: Treabă făcută, Treabă rămasă, Codex rămas and Codex păpat. Notifications show only Treabă făcută and Codex rămas. With separate permission, archive only earlier completed reports from that same automation. Preserve the latest report, active and human conversations. Publish even when archival fails.
 
-Both reports show measured whole-project progress per Codex point in section 3. Section 7 projects the final quota and margin above the 30-point reserve only with a positive comparable rate and no future reset. Use the [reporting guide](skills/project-supervisor/references/reporting.md#efficiency-and-final-quota-in-both-formats) and the optional [arithmetic helper](skills/project-supervisor/scripts/progress.py).
+The on-demand report shows measured whole-project progress per Codex point in section 3. Section 7 projects the final quota and margin above the 30-point reserve only with a positive comparable rate and no future reset. Use the [reporting guide](skills/project-supervisor/references/reporting.md#efficiency-and-final-quota-in-both-formats) and the optional [arithmetic helper](skills/project-supervisor/scripts/progress.py).
 
 ## Deterministic reports
 
-Use one economical worker and the [offline report generator](skills/project-supervisor/scripts/report.py) for both formats. It reads a local rubric and ledger, validates evidence references, computes the result and renders all eight sections. The [generic rubric](skills/project-supervisor/references/rubric-v1.json) is a template without private evidence. Follow the [input and ledger contract](skills/project-supervisor/references/reporting.md#deterministic-reporting) for a project-specific snapshot.
+Use one economical worker and the [offline report generator](skills/project-supervisor/scripts/report.py) for both formats. It reads a local rubric and ledger, validates evidence references, computes the result and renders the four hourly lines or all eight on-demand sections. The [generic rubric](skills/project-supervisor/references/rubric-v1.json) is a template without private evidence. Follow the [input and ledger contract](skills/project-supervisor/references/reporting.md#deterministic-reporting) for a project-specific snapshot.
 
 The worker uses a single official usage sample and only the relevant delivery metadata. An on-demand run is read-only. Validate the installation with disposable fixtures and `python3 test_install.py`. These tests create no schedules or messages.
 
@@ -80,12 +80,12 @@ For example, with eight peers the new thread needs 16 directional checks. If all
 
 ## Update or roll back
 
-Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.10.0`.
+Review local changes before switching versions. In a clean checkout, select a tag from [Releases](https://github.com/serebano/project-supervisor/releases). The following example updates to `v1.11.0`.
 
 ```sh
 git status --short
 git fetch origin --tags
-git switch --detach v1.10.0
+git switch --detach v1.11.0
 python3 install.py --update
 ```
 

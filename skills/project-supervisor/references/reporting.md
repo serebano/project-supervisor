@@ -24,13 +24,13 @@ Freeze the scoring definition. The fingerprint includes the project, rubric ID, 
 
 Use actual observations. `resetsAt` is a Unix timestamp in seconds. Pass `usage: {}` if the window is unavailable. Only if independently verified, include `confirmation` for the latest pending report with `slot`, `automationId`, `threadId`, `turnId`, `messageId` and `completedAt` (Unix seconds). Inspect just the relevant official run and final message. A confirmation is not an assumption of owner receipt.
 
-For hourly execution only, add `--slot YYYY-MM-DDTHH:00Z --automation-id JOB` and a `deliveryAttempt` object with the current official `automationId`, `threadId` and `turnId`. The script checks identity and uniqueness and appends one compact observation under a lock. A confirmed prior delivery can be reconciled in that transaction. The new record stays pending until delivery evidence exists. For on-demand work omit both arguments. Use `--baseline ID` only for an expressly requested prior observation. Without a slot, the ledger is read-only even with a supplied confirmation. `--dry-run` simulates an hourly run without writing. Verify both modes with temporary data and no live automations. If the script cannot complete, still deliver all eight sections with unavailable fields and the concrete blocker.
+For hourly execution only, add `--slot YYYY-MM-DDTHH:00Z --automation-id JOB` and a `deliveryAttempt` object with the current official `automationId`, `threadId` and `turnId`. The script checks identity and uniqueness and appends one compact observation under a lock. A confirmed prior delivery can be reconciled in that transaction. The new record stays pending until delivery evidence exists. For on-demand work omit both arguments. Use `--baseline ID` only for an expressly requested prior observation. Without a slot, the ledger is read-only even with a supplied confirmation. `--dry-run` simulates an hourly run without writing. Verify both modes with temporary data and no live automations. If the script fails, keep the hourly report to four lines and mark missing values unavailable. For on-demand requests, deliver all eight sections and explain the blocker.
 
 The scheduled key identifies the intended hour. A sample may arrive up to 15 minutes early or less than 60 minutes late. This local validation tolerance is not a guarantee of scheduler precision. Reject a sample that does not strictly follow the last stored observation. Match delivery evidence to the original thread and turn where recorded, reject reused final message IDs and require completion between the prior observation and the current sample. Reject an older snapshot of the same scoring definition. Store both the scoring fingerprint and snapshot digest. A score can be displayed with its original date, but comparison requires a rubric verified after the prior reading. A change in a future reset timestamp makes usage incomparable and does not prove a reset. When below reserve, show the shortfall and a zero recommended spending rate. Provide `owner` for the next action when known.
 
 ## On-demand reports
 
-Whenever the owner asks for a current progress report, including 10 or 15 minutes after the last report, the supervisor delegates a fresh observation. The worker reads the existing evidence and samples actual usage once for this request. Return the report in the requesting conversation using the [same eight sections and bars](#eight-sections-in-order) as the hourly report. Deliver all eight sections even when progress is zero or data is unavailable.
+Whenever the owner asks for a current progress report, including 10 or 15 minutes after the last report, the supervisor delegates a fresh observation. The worker reads the existing evidence and samples actual usage once for this request. Return the report in the requesting conversation using the [eight sections and bars](#eight-sections-in-order). Deliver all eight sections even when progress is zero or data is unavailable.
 
 1. Use the last valid completed automatic hourly report for this project as the default baseline. Verify the automation identity, completed run, published final result and matching observation. Skip pending, failed, duplicate or unverified runs. A draft, a prior on-demand response or the nominal scheduled time cannot serve as the baseline. If the owner specifies another interval, use that interval and explicitly identify its reference observation. If the requested reference is missing, state the gap instead of silently substituting another interval.
 2. Show both actual local observation times with time zone, the elapsed duration and the nominal hourly slot separately. Calculate the change and rate using actual timestamps, including a partial hour. For an explicitly requested interval, distinguish the requested bounds from the actual measurements. Never infer a reading for a missing time.
@@ -45,9 +45,22 @@ Use one local project cron job at minute 00 of every hour, every day, in local t
 
 Each run is an assigned worker. Use the [connection guide](threads.md) for new threads before dependent work. Preserve the supervisor's exclusive coordination role. Use existing records for independent reporting. Never initiate peer messages, tests or services to fill gaps. Check the scheduled UTC hour as a unique key, then sample usage once per interval. Preserve the actual local time and elapsed interval, including delayed runs and schedule changes. Reconcile previous delivery before repeating anything.
 
+### Hourly output and notification
+
+Publish only the four lines returned by the generator in a single plain text block. Use the last documented score when newer evidence awaits review. Record the cutoff and discrepancy in the worker's internal notes. Do not add headings, dates, scenarios, commentary or other figures.
+
+```text
+Treabă făcută  █████████████░░░░░░░  66%
+Treabă rămasă  ███████░░░░░░░░░░░░░  34%
+Codex rămas    ███████████████████░  93%
+Codex păpat    █░░░░░░░░░░░░░░░░░░░   7%
+```
+
+Use only the first and third percentages in the notification. For this example, set the title to “Treabă făcută 66%” and the summary to “Codex rămas 93%”. Use the actual values in each run. If a value is unavailable, use “indisponibil” in place of its bar and percentage, including in the corresponding notification field.
+
 ## Eight sections in order
 
-Use the owner's language, a local timestamp, the observation interval, tables and labeled bars. Include all eight sections. Show unknown values as unavailable and label historical estimates with their date. Use 20 characters per percentage bar, one filled block per five percentage points rounded to the nearest block. Show the numeric value separately. Never draw an empty bar for missing data.
+For on-demand delivery, use the owner's language, a local timestamp, the observation interval, tables and labeled bars. Include all eight sections. Show unknown values as unavailable and label historical estimates with their date. Use 20 characters per percentage bar, one filled block per five percentage points rounded to the nearest block. Show the numeric value separately. Never draw an empty bar for missing data.
 
 1. **Project and Codex.** Four 20-character bars for project complete, project remaining, Codex consumed and Codex remaining. Show the 30% reserve, usable budget above it and the difference between available usage and remaining project work. Label that difference as a comparison of percentages, not a forecast.
 2. **Hourly usage.** Show recent readings, consumption between readings, actual elapsed time and rate in percentage points per hour. Include relative rate bars for the last two intervals and recent mean. Include idle intervals, note rounding and compare rates only with a valid baseline.
@@ -61,6 +74,8 @@ Use the owner's language, a local timestamp, the observation interval, tables an
 ### Efficiency and final quota in both formats
 
 For every new hourly observation, preserve the project scope, rubric identifier, method, weights, numerator and denominator or underlying source values, evidence, raw score, precision, actual local and UTC timestamps, `usedPercent` and `resetsAt`. Keep estimates distinct from verified scores. Explain any missing basis. Never rewrite historical observations or require an extra approval for reporting. On-demand observations remain in the conversation.
+
+Keep the comparison in the hourly record and apply these presentation rules to the on-demand report.
 
 **Section 3.** Use the same two observations for both changes. Report the actual interval, duration, method, evidence and limits. Compare only the whole project with the same scope, rubric, method and weights, and Codex usage within the same reset window. Never combine module scores, incompatible grids, different intervals or resets. Calculate from source values before rounding. Hypothetical gains of 7–8 points are not demonstrated progress.
 
@@ -100,7 +115,7 @@ Calculate functional verification as `100 × fully passed tests / total required
 
 ## Report what the evidence supports
 
-At the agreed interval, including hourly if requested, summarize the public release and candidate, percentages with denominators, end-to-end evidence, changes since the last delivered report, partial work, the first blocker, the assignee, the next step, and remaining resources. When nothing has changed, avoid repeating updates outside requested reports.
+For a detailed on-demand report, summarize the public release and candidate, percentages with denominators, end-to-end evidence, changes since the last delivered report, partial work, the first blocker, the assignee, the next step, and remaining resources. When nothing has changed, avoid repeating updates outside requested reports.
 
 Keep the latest observation separate from the last delivered report. Record time, method, revisions, denominators, raw values, usage, and evidence. Compute percentage-point changes from unrounded values. Flag changes in method, denominator, scope, or usage window. Mark the difference as incomparable unless you can reconstruct the same basis. Omit changes for the first observation.
 
