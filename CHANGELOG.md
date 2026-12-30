@@ -2,7 +2,7 @@
 
 ## 1.11.0
 
-- Show four percentage bars in hourly reports and only project progress and remaining Codex in notifications.
+- Show two aligned percentage bars with remaining values in hourly reports and only project progress and remaining Codex in notifications.
 - Preserve the hourly ledger, missing values and detailed on-demand reports.
 
 ## 1.10.0

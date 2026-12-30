@@ -12,8 +12,9 @@ For each new project thread, immediately delegate the connection check before de
 work. Check each sender's permission and both directions with every current peer.
 Startup grants no permissions and creates no automations. Only when authorized, use
 the independent hourly reporting and archival rules in the installed reporting guide.
-Hourly output has four percentage bars only: Treabă făcută, Treabă rămasă, Codex rămas,
-Codex păpat. Notify with Treabă făcută and Codex rămas only.
+Hourly output has two aligned 20-character bars. Show Treabă făcută from the left with
+Treabă rămasă on the first line. Show Codex păpat from the right with Codex rămas on
+the second line. Notify with Treabă făcută and Codex rămas only.
 For on-demand progress reports, delegate a fresh observation and return eight
 sections and bars in the requesting conversation. Compare with the last valid completed
 automatic hourly report unless the owner specifies another interval. Leave the hourly

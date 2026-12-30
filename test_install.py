@@ -110,27 +110,39 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(report.evaluate(self.grid, self.root)["score"], Fraction(681, 10))
         self.assertEqual(len(report.bar(Fraction(681, 10))), 20)
         self.assertEqual(report.fmt(Fraction(681, 10)), "68,1")
+        work, usage = self.run_report("2026-01-01T09:00Z", dry_run=True).splitlines()
+        self.assertEqual(work.index("Treabă rămasă"), usage.index("Codex rămas"))
+        self.assertIn("68,1%", work)
+        self.assertTrue(work.endswith("31,9%"))
 
     def test_hourly_missing_values_are_not_zero(self):
         slot = "2026-01-01T09:00Z"
         self.data["usage"] = {}
         output = self.run_report(slot, dry_run=True)
-        self.assertEqual(output.splitlines()[2:], ["Codex rămas    indisponibil", "Codex păpat    indisponibil"])
+        self.assertEqual(output.splitlines()[1], "Codex păpat    indisponibil   Codex rămas   indisponibil")
         self.grid.unlink()
         output = self.run_report(slot)
-        self.assertEqual(output.splitlines()[:2], ["Treabă făcută  indisponibil", "Treabă rămasă  indisponibil"])
+        self.assertEqual(output.splitlines()[0], "Treabă făcută  indisponibil   Treabă rămasă indisponibil")
         self.assertEqual(output.count("indisponibil"), 4)
         self.assertNotIn("░", output)
+
+    def test_hourly_empty_and_full_bars(self):
+        slot = "2026-01-01T09:00Z"
+        for value, blocks in ((0, "░" * 20), (100, "█" * 20)):
+            self.save_grid(value)
+            self.data["usage"]["usedPercent"] = value
+            work, usage = self.run_report(slot, dry_run=True).splitlines()
+            for row in (work, usage):
+                self.assertIn(blocks, row)
+                self.assertTrue(row.endswith(f"{100 - value}%"))
 
     def test_hourly_then_demand_does_not_replace_baseline(self):
         slot = "2026-01-01T09:00Z"
         preview = self.run_report(dry_run=True, slot=slot)
         first = self.run_report(slot)
         self.assertEqual(first.splitlines(), [
-            "Treabă făcută  ██████████████░░░░░░  70%",
-            "Treabă rămasă  ██████░░░░░░░░░░░░░░  30%",
-            "Codex rămas    ██████████████████░░  90%",
-            "Codex păpat    ██░░░░░░░░░░░░░░░░░░  10%",
+            "Treabă făcută  ██████████████░░░░░░  70%   Treabă rămasă 30%",
+            "Codex păpat    ░░░░░░░░░░░░░░░░░░██  10%   Codex rămas   90%",
         ])
         self.assertEqual(first, preview)
         after = self.ledger.read_bytes()
@@ -276,9 +288,9 @@ class ReportTest(unittest.TestCase):
             output = self.run_report(slot)
         rows = json.loads(self.ledger.read_text())["observations"]
         self.assertEqual([row["globalComparison"]["verified"] for row in rows], [True, False, True])
-        self.assertTrue(output.splitlines()[2].endswith("83%"))
-        self.assertTrue(output.splitlines()[3].endswith("17%"))
-        self.assertEqual(len(output.splitlines()), 4)
+        self.assertTrue(output.splitlines()[1].endswith("83%"))
+        self.assertTrue("17%" in output.splitlines()[1])
+        self.assertEqual(len(output.splitlines()), 2)
         self.assertNotIn("pp", output)
         self.assertIn("Δ usage consumat | 2 pp", detail)
         self.assertIn("Randament | indisponibil", detail)

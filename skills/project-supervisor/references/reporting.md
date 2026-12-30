@@ -24,7 +24,7 @@ Freeze the scoring definition. The fingerprint includes the project, rubric ID, 
 
 Use actual observations. `resetsAt` is a Unix timestamp in seconds. Pass `usage: {}` if the window is unavailable. Only if independently verified, include `confirmation` for the latest pending report with `slot`, `automationId`, `threadId`, `turnId`, `messageId` and `completedAt` (Unix seconds). Inspect just the relevant official run and final message. A confirmation is not an assumption of owner receipt.
 
-For hourly execution only, add `--slot YYYY-MM-DDTHH:00Z --automation-id JOB` and a `deliveryAttempt` object with the current official `automationId`, `threadId` and `turnId`. The script checks identity and uniqueness and appends one compact observation under a lock. A confirmed prior delivery can be reconciled in that transaction. The new record stays pending until delivery evidence exists. For on-demand work omit both arguments. Use `--baseline ID` only for an expressly requested prior observation. Without a slot, the ledger is read-only even with a supplied confirmation. `--dry-run` simulates an hourly run without writing. Verify both modes with temporary data and no live automations. If the script fails, keep the hourly report to four lines and mark missing values unavailable. For on-demand requests, deliver all eight sections and explain the blocker.
+For hourly execution only, add `--slot YYYY-MM-DDTHH:00Z --automation-id JOB` and a `deliveryAttempt` object with the current official `automationId`, `threadId` and `turnId`. The script checks identity and uniqueness and appends one compact observation under a lock. A confirmed prior delivery can be reconciled in that transaction. The new record stays pending until delivery evidence exists. For on-demand work omit both arguments. Use `--baseline ID` only for an expressly requested prior observation. Without a slot, the ledger is read-only even with a supplied confirmation. `--dry-run` simulates an hourly run without writing. Verify both modes with temporary data and no live automations. If the script fails, keep the hourly report to two lines and mark missing values unavailable. For on-demand requests, deliver all eight sections and explain the blocker.
 
 The scheduled key identifies the intended hour. A sample may arrive up to 15 minutes early or less than 60 minutes late. This local validation tolerance is not a guarantee of scheduler precision. Reject a sample that does not strictly follow the last stored observation. Match delivery evidence to the original thread and turn where recorded, reject reused final message IDs and require completion between the prior observation and the current sample. Reject an older snapshot of the same scoring definition. Store both the scoring fingerprint and snapshot digest. A score can be displayed with its original date, but comparison requires a rubric verified after the prior reading. A change in a future reset timestamp makes usage incomparable and does not prove a reset. When below reserve, show the shortfall and a zero recommended spending rate. Provide `owner` for the next action when known.
 
@@ -47,16 +47,14 @@ Each run is an assigned worker. Use the [connection guide](threads.md) for new t
 
 ### Hourly output and notification
 
-Publish only the four lines returned by the generator in a single plain text block. Use the last documented score when newer evidence awaits review. Record the cutoff and discrepancy in the worker's internal notes. Do not add headings, dates, scenarios, commentary or other figures.
+Publish only the two lines returned by the generator in a single plain text block. Align both 20-character bars. Fill completed work from the left and consumed Codex from the right. Show the remaining percentage on the same line as each bar. Use the last documented score when newer evidence awaits review. Record the cutoff and discrepancy in the worker's internal notes. Do not add headings, dates, scenarios, commentary or other figures.
 
 ```text
-Treabă făcută  █████████████░░░░░░░  66%
-Treabă rămasă  ███████░░░░░░░░░░░░░  34%
-Codex rămas    ███████████████████░  93%
-Codex păpat    █░░░░░░░░░░░░░░░░░░░   7%
+Treabă făcută  █████████████░░░░░░░  66%   Treabă rămasă 34%
+Codex păpat    ░░░░░░░░░░░░░░░░░░░█   7%   Codex rămas   93%
 ```
 
-Use only the first and third percentages in the notification. For this example, set the title to “Treabă făcută 66%” and the summary to “Codex rămas 93%”. Use the actual values in each run. If a value is unavailable, use “indisponibil” in place of its bar and percentage, including in the corresponding notification field.
+Use only the completed work and remaining Codex percentages in the notification. For this example, set the title to “Treabă făcută 66%” and the summary to “Codex rămas 93%”. Use the actual values in each run. If a value is unavailable, use “indisponibil” in place of its bar and percentage, including in the corresponding notification field.
 
 ## Eight sections in order
 

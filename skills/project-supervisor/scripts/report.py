@@ -217,18 +217,19 @@ def table(headers, rows):
 
 
 def hourly_summary(sample):
-    progress, used = sample.progress, sample.used
-    rows = (
-        ("Treabă făcută", progress),
-        ("Treabă rămasă", None if progress is None else 100 - progress),
-        ("Codex rămas", None if used is None else 100 - used),
-        ("Codex păpat", used),
-    )
-    lines = []
-    for name, value in rows:
-        display = UNKNOWN if value is None else f"{bar(value)}  {fmt(value, '%')}"
-        lines.append(f"{name:<13}  {display}")
-    return "\n".join(lines) + "\n"
+    width = max(3, len(fmt(sample.progress, "%")), len(fmt(sample.used, "%")))
+
+    def row(label, value, remaining_label, reverse=False):
+        if value is None:
+            return f"{label:<13}  {UNKNOWN}   {remaining_label:<13} {UNKNOWN}"
+        blocks = bar(value)
+        if reverse:
+            blocks = blocks[::-1]
+        return f"{label:<13}  {blocks}  {fmt(value, '%'):>{width}}   {remaining_label:<13} {fmt(100 - value, '%')}"
+
+    work = row("Treabă făcută", sample.progress, "Treabă rămasă")
+    usage = row("Codex păpat", sample.used, "Codex rămas", reverse=True)
+    return f"{work}\n{usage}\n"
 
 
 def render(grid, sample, previous, data, reason=None, older=None, reference=None):
