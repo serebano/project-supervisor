@@ -216,7 +216,23 @@ def table(headers, rows):
                      + ["| " + " | ".join(row) + " |" for row in rows])
 
 
-def render(grid, sample, previous, data, slot=None, reason=None, older=None, reference=None):
+def hourly_summary(sample):
+    width = max(3, len(fmt(sample.progress, "%")), len(fmt(sample.used, "%")))
+
+    def row(label, value, remaining_label, reverse=False):
+        if value is None:
+            return f"{label:<13}  {UNKNOWN}   {remaining_label:<13} {UNKNOWN}"
+        blocks = bar(value)
+        if reverse:
+            blocks = blocks[::-1]
+        return f"{label:<13}  {blocks}  {fmt(value, '%'):>{width}}   {remaining_label:<13} {fmt(100 - value, '%')}"
+
+    work = row("Treabă făcută", sample.progress, "Treabă rămasă")
+    usage = row("Codex păpat", sample.used, "Codex rămas", reverse=True)
+    return f"{work}\n{usage}\n"
+
+
+def render(grid, sample, previous, data, reason=None, older=None, reference=None):
     result = measure(previous, sample) if previous else Result()
     progress, used = sample.progress, sample.used
     remaining = None if progress is None else 100 - progress
@@ -226,8 +242,8 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None, ref
     rate = result.usage_delta * HOUR / elapsed if result.usage_delta is not None and elapsed else None
     compare = previous.time.isoformat() if previous else UNKNOWN
     interval = f"{compare} → {sample.time.isoformat()} · {fmt(elapsed, ' s')}"
-    title = f"# 📊 {sample.project} — Raport " + ("orar" if slot else "la cerere")
-    nominal = slot or reference or UNKNOWN
+    title = f"# 📊 {sample.project} — Raport la cerere"
+    nominal = reference or UNKNOWN
     report = [title, f"**{interval}** · Reper nominal {nominal}"]
     headings = ("Progres general vs. Codex Usage", "Evoluția consumului Codex",
                 "Evoluția dezvoltării", "Progresul pe componente",
@@ -328,8 +344,7 @@ def render(grid, sample, previous, data, slot=None, reason=None, older=None, ref
             f"· Marjă peste 30 pp {fmt(result.reserve_margin, ' pp')} · Deficit {fmt(result.deficit, ' pp')}.")
     gaps = grid["gaps"] if grid else []
     priorities = data.get("priorities", [])
-    next_hour = (stamp(slot) + timedelta(hours=1) if slot else
-                 sample.time.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
+    next_hour = (sample.time.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
     next_local = next_hour.astimezone(sample.time.tzinfo).isoformat(timespec="minutes")
     feasibility = ("Finalizat" if remaining == 0 else UNKNOWN if result.final_quota is None else
                    "Deficit de cotă" if result.final_quota < 0 else
@@ -495,7 +510,10 @@ def run(args, data):
             reason = "Grila nu are o verificare ulterioară reperului. Scorul este cel documentat la data grilei."
         sample = Observation(time, project, grid["digest"] if grid else "", reset,
                              grid["score"] if grid else None, used, verified=fresh, rounded_usage=True)
-        output = render(grid, sample, previous, data, args.slot, reason, older, records[0]["id"] if records else None)
+        if args.slot:
+            output = hourly_summary(sample)
+        else:
+            output = render(grid, sample, previous, data, reason, older, records[0]["id"] if records else None)
         if write:
             ledger["observations"].append(compact_record(args.slot, sample, grid, reason, previous, attempt))
         return output
